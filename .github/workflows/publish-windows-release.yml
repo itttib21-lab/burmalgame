@@ -13,7 +13,6 @@ permissions:
 
 jobs:
   publish:
-    if: github.event.head_commit.message == 'Publish Windows v0.1.0 release'
     runs-on: ubuntu-latest
     steps:
       - name: Download the verified Windows build
