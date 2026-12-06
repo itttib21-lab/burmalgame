@@ -38,6 +38,9 @@ async Task<bool> WaitUntil(Func<bool> condition, int maxMs = 5000)
 Check("handshake and lobby", await WaitUntil(() => first.Lobby?.Players.Length == 3 && second.Lobby?.Players.Length == 3 && first.PlayerId != 0 && second.PlayerId != 0));
 host.ToggleMode(); host.AddBot();
 Check("teams and bot sync", await WaitUntil(() => first.Lobby?.Players.Length == 4 && first.Lobby.Mode == MatchMode.Teams));
+// Connection order is asynchronous; use FFA for the kill test so Alice is always an enemy.
+host.ToggleMode();
+Check("free-for-all sync", await WaitUntil(() => first.Lobby?.Mode == MatchMode.FreeForAll && second.Lobby?.Mode == MatchMode.FreeForAll));
 first.Ready(true); second.Ready(true);
 Check("ready sync", await WaitUntil(() => host.Lobby.Players.All(p => p.Ready)));
 Check("host starts authoritative world", host.Start() && host.World != null);
