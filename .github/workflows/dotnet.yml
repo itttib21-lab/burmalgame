@@ -22,8 +22,17 @@ jobs:
           dotnet run --no-build --configuration Release --project tests/Combat.Tests/Combat.Tests.csproj
           dotnet run --no-build --configuration Release --project tests/Maps.Tests/Maps.Tests.csproj
           dotnet run --no-build --configuration Release --project tests/Network.Pure.Tests/Network.Pure.Tests.csproj
-          dotnet run --no-build --configuration Release --project tests/Network.Tests/Network.Tests.csproj
           dotnet run --no-build --configuration Release --project tests/AssetPackaging.Tests/AssetPackaging.Tests.csproj
+
+      - name: TCP integration check
+        shell: bash
+        run: |
+          if ! dotnet run --no-build --configuration Release --project tests/Network.Tests/Network.Tests.csproj > network-test.log 2>&1; then
+            message=$(tail -c 6000 network-test.log | tr '\n' ' ')
+            echo "::error::$message"
+            exit 1
+          fi
+          cat network-test.log
 
   windows-publish:
     runs-on: windows-latest
