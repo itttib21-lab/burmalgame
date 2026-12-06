@@ -1,0 +1,175 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace Canyon
+{
+    /// <summary>Builds a reproducible, self-contained exploration slice once at scene load.</summary>
+    public sealed class CanyonScene : MonoBehaviour
+    {
+        public Shader paintedShader;
+        public Shader emberShader;
+        Material rock, earth, darkRock, wood, foliage, autumn, snow, white, black, gold, flame;
+        Transform world;
+        readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
+
+        void Start()
+        {
+            if (!paintedShader || !emberShader) { Debug.LogError("Assign canyon shaders using Mellstroynost > Create HDRP canyon scene."); enabled = false; return; }
+            Application.targetFrameRate = 60;
+            world = new GameObject("Generated canyon").transform;
+            rock = Paint(new Color(.68f, .67f, .56f));
+            darkRock = Paint(new Color(.48f, .56f, .55f));
+            earth = Paint(new Color(.72f, .62f, .43f));
+            wood = Paint(new Color(.40f, .25f, .14f));
+            foliage = Paint(new Color(.30f, .46f, .25f));
+            autumn = Paint(new Color(.65f, .28f, .12f));
+            snow = Paint(new Color(.82f, .84f, .77f));
+            white = Paint(new Color(.95f, .92f, .80f));
+            black = Paint(new Color(.12f, .15f, .15f));
+            gold = Paint(new Color(.94f, .62f, .22f));
+            flame = new Material(emberShader); flame.SetColor("_Tint", new Color(4.5f, 1.15f, .16f, .75f)); materials.Add(flame);
+            Atmosphere(); Landscape(); Structures(); Player();
+        }
+        Material Paint(Color color)
+        {
+            var m = new Material(paintedShader); m.SetColor("_BaseColor", color); materials.Add(m); return m;
+        }
+        void Atmosphere()
+        {
+            var v = new GameObject("Global HDRP atmosphere").AddComponent<Volume>(); v.transform.parent = world; v.isGlobal = true;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>(); v.profile = profile;
+            var visual = profile.Add<VisualEnvironment>(true); visual.skyType.Override((int)SkyType.Gradient);
+            var sky = profile.Add<GradientSky>(true);
+            sky.top.Override(new Color(.10f, .31f, .74f)); sky.middle.Override(new Color(.42f, .67f, .89f)); sky.bottom.Override(new Color(.94f, .85f, .67f)); sky.gradientDiffusion.Override(1.1f);
+            var exposure = profile.Add<Exposure>(true); exposure.mode.Override(ExposureMode.Fixed); exposure.fixedExposure.Override(0f);
+            var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(.25f); bloom.threshold.Override(1f); bloom.scatter.Override(.68f);
+            var tone = profile.Add<Tonemapping>(true); tone.mode.Override(TonemappingMode.ACES);
+            var sunObject = new GameObject("Golden hour sun"); sunObject.transform.parent = world;
+            var sun = sunObject.AddComponent<Light>(); sun.type = LightType.Directional; sun.color = new Color(1f, .79f, .52f); sun.intensity = 1f;
+            sunObject.transform.rotation = Quaternion.LookRotation(new Vector3(.55f, -.78f, .32f)); RenderSettings.sun = sun;
+        }
+        GameObject Shape(string name, PrimitiveType type, Vector3 position, Vector3 scale, Material mat, bool collider = false, Transform parent = null)
+        {
+            var o = GameObject.CreatePrimitive(type); o.name = name; o.transform.SetParent(parent ? parent : world, false);
+            o.transform.localPosition = position; o.transform.localScale = scale; o.GetComponent<Renderer>().sharedMaterial = mat;
+            if (!collider) { var c = o.GetComponent<Collider>(); if (c) Destroy(c); }
+            return o;
+        }
+        void Landscape()
+        {
+            Shape("Valley floor", PrimitiveType.Cube, new Vector3(0, -1, 24), new Vector3(85, 2, 180), earth, true);
+            // Broad weathered formations: seeded, repeatable geometry and colors; generated once, not each frame.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 15; i++)
+                {
+                    float z = -53 + i * 11.2f;
+                    float inner = 14 + 3 * Mathf.Sin(i * 1.4f);
+                    Vector3 p = new Vector3(side * inner, -1, z);
+                    Rock("Canyon wall", p, new Vector3(8 + (i % 3), 20 + (i % 4) * 3, 10), 200 + i * 7 + side, rock, true);
+                    Rock("Outer ridge", new Vector3(side * (29 + (i % 2) * 4), -1, z + 4), new Vector3(13, 28 + (i % 3) * 4, 13), 500 + i * 11 + side, darkRock, false);
+                }
+            }
+            for (int i = 0; i < 7; i++) Rock("Distant mountain", new Vector3((i - 3) * 24, -1, 138 + (i % 2) * 15), new Vector3(21, 38 + (i % 3) * 9, 18), i + 720, darkRock, false);
+            for (int i = 0; i < 28; i++)
+            {
+                float z = -40 + (i * 17 % 120); float side = (i % 2 == 0 ? -1 : 1);
+                Rock("Valley boulder", new Vector3(side * (8 + i % 6), -.15f, z), new Vector3(1.0f + i % 3 * .4f, 1.0f + i % 4 * .7f, 1.5f), 800 + i, i % 3 == 0 ? darkRock : rock, false);
+            }
+            // Stylized clouds: thin luminous forms high in the distance, with no dynamic simulation cost.
+            for (int i = 0; i < 9; i++)
+            {
+                var cloud = Shape("Cloud", PrimitiveType.Sphere, new Vector3((i - 4) * 19, 65 + (i % 3) * 4, 125 + (i % 2) * 15), new Vector3(19 + (i % 3) * 4, 3.2f, 3.0f), white);
+                cloud.transform.Rotate(0, 0, (i % 3 - 1) * 3);
+            }
+        }
+        void Rock(string name, Vector3 pos, Vector3 size, int seed, Material mat, bool solid)
+        {
+            var obj = new GameObject(name); obj.transform.SetParent(world, false); obj.transform.localPosition = pos;
+            var mesh = RockMesh(size, seed); obj.AddComponent<MeshFilter>().sharedMesh = mesh; obj.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            if (solid) obj.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+        static Mesh RockMesh(Vector3 size, int seed)
+        {
+            const int sides = 12, rings = 6;
+            var random = new System.Random(seed);
+            var verts = new Vector3[(rings + 1) * (sides + 1)]; var colors = new Color[verts.Length];
+            float[] angular = new float[sides]; for (int j = 0; j < sides; j++) angular[j] = .78f + (float)random.NextDouble() * .44f;
+            for (int r = 0; r <= rings; r++)
+            {
+                float t = r / (float)rings;
+                float profile = r == rings ? .08f : Mathf.Lerp(1f, .68f, t) * (r == 0 ? .83f : 1f);
+                float lean = Mathf.Sin(seed * .7f) * t * size.x * .19f;
+                for (int j = 0; j <= sides; j++)
+                {
+                    int k = j % sides; float angle = k * Mathf.PI * 2 / sides;
+                    float ripple = 1 + .10f * Mathf.Sin(k * 3.1f + r * 2.3f + seed);
+                    int n = r * (sides + 1) + j;
+                    verts[n] = new Vector3(Mathf.Cos(angle) * size.x * profile * angular[k] * ripple + lean, t * size.y, Mathf.Sin(angle) * size.z * profile * angular[k] * ripple);
+                    float tint = .88f + .12f * Mathf.Sin(k * 2.7f + seed * .2f + r * .9f);
+                    colors[n] = new Color(tint, tint, tint, 1);
+                }
+            }
+            var triangles = new int[rings * sides * 6]; int index = 0;
+            for (int r = 0; r < rings; r++) for (int j = 0; j < sides; j++)
+            {
+                int a = r * (sides + 1) + j, b = a + 1, c = a + sides + 1, d = c + 1;
+                triangles[index++] = a; triangles[index++] = c; triangles[index++] = b;
+                triangles[index++] = b; triangles[index++] = c; triangles[index++] = d;
+            }
+            var mesh = new Mesh { name = "Sculpted rock" }; mesh.vertices = verts; mesh.colors = colors; mesh.triangles = triangles; mesh.RecalculateNormals(); mesh.RecalculateBounds(); return mesh;
+        }
+        void Structures()
+        {
+            // Exactly one cabin and one perched eagle.
+            Vector3 cabin = new Vector3(-11, 0, 24);
+            Shape("Cabin", PrimitiveType.Cube, cabin + new Vector3(0, 2, 0), new Vector3(5, 4, 4), wood);
+            var roof = Shape("Roof left", PrimitiveType.Cube, cabin + new Vector3(-1.2f, 4.45f, 0), new Vector3(3.4f, .25f, 5), darkRock); roof.transform.rotation = Quaternion.Euler(0, 0, 27);
+            roof = Shape("Roof right", PrimitiveType.Cube, cabin + new Vector3(1.2f, 4.45f, 0), new Vector3(3.4f, .25f, 5), darkRock); roof.transform.rotation = Quaternion.Euler(0, 0, -27);
+            Shape("Door", PrimitiveType.Cube, cabin + new Vector3(.8f, 1.1f, -2.02f), new Vector3(1.1f, 2.2f, .06f), black);
+            Shape("Window", PrimitiveType.Cube, cabin + new Vector3(-1.1f, 2.5f, -2.03f), new Vector3(.9f, .9f, .06f), gold);
+            for (int i = 0; i < 12; i++)
+            {
+                float side = i % 2 == 0 ? 1 : -1;
+                float z = -32 + i * 8.5f;
+                Tree(new Vector3(side * (8.5f + i % 3), 0, z), i % 3 == 0 ? autumn : foliage, .7f + (i % 3) * .13f);
+            }
+            Rock("Eagle perch", new Vector3(-7, -.5f, -35), new Vector3(3, 3, 2.8f), 1331, rock, false);
+            Eagle(new Vector3(-7, 2.5f, -35));
+        }
+        void Tree(Vector3 p, Material leaves, float s)
+        {
+            Shape("Tree trunk", PrimitiveType.Cylinder, p + new Vector3(0, 1.7f * s, 0), new Vector3(.32f * s, 1.7f * s, .32f * s), wood);
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i * Mathf.PI * 2 / 5;
+                Shape("Canopy", PrimitiveType.Sphere, p + new Vector3(Mathf.Cos(a) * s, (3.4f + .4f * (i % 2)) * s, Mathf.Sin(a) * s), new Vector3(2.0f, 1.7f, 1.7f) * s, leaves);
+            }
+        }
+        void Eagle(Vector3 p)
+        {
+            Shape("Eagle body", PrimitiveType.Sphere, p + Vector3.up * .55f, new Vector3(.55f, .95f, .65f), black);
+            Shape("Eagle white head", PrimitiveType.Sphere, p + new Vector3(0, 1.15f, -.12f), new Vector3(.37f, .38f, .38f), white);
+            Shape("Eagle beak", PrimitiveType.Sphere, p + new Vector3(0, 1.11f, -.33f), new Vector3(.18f, .12f, .25f), gold);
+            Shape("Eagle left wing", PrimitiveType.Sphere, p + new Vector3(-.25f, .58f, .12f), new Vector3(.2f, .72f, .55f), black);
+            Shape("Eagle right wing", PrimitiveType.Sphere, p + new Vector3(.25f, .58f, .12f), new Vector3(.2f, .72f, .55f), black);
+        }
+        void Player()
+        {
+            var player = new GameObject("Explorer"); player.transform.SetParent(world, false); player.transform.position = new Vector3(0, .05f, -48);
+            var controller = player.AddComponent<CharacterController>(); controller.height = 1.9f; controller.radius = .35f; controller.center = new Vector3(0, .95f, 0);
+            Shape("Explorer body", PrimitiveType.Capsule, new Vector3(0, 1.05f, 0), new Vector3(.6f, .6f, .35f), autumn, false, player.transform);
+            Shape("Explorer head", PrimitiveType.Sphere, new Vector3(0, 1.75f, 0), Vector3.one * .38f, gold, false, player.transform);
+            var cameraObject = new GameObject("Third person camera"); cameraObject.tag = "MainCamera";
+            var cam = cameraObject.AddComponent<Camera>(); cam.fieldOfView = 64; cam.nearClipPlane = .1f; cam.farClipPlane = 400; cameraObject.AddComponent<AudioListener>();
+            cameraObject.AddComponent<HDAdditionalCameraData>();
+            var movement = player.AddComponent<ExplorerController>(); movement.view = cam.transform; movement.trailMaterial = flame;
+        }
+        void OnDestroy()
+        {
+            foreach (var m in materials) if (m) Destroy(m);
+        }
+    }
+}
