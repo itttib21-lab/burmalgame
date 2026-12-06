@@ -213,7 +213,7 @@ internal static partial class Program
         {
             try { _remoteMap = Maps.Get(lobby.MapId); _remoteRuntime = new ArenaRuntime(_remoteMap); }
             catch (KeyNotFoundException) { _error = "Неизвестная карта сервера"; return; }
-            Camera.Reset(_remoteMap.Spawns[0], _remoteMap.Width, _remoteMap.Height);
+            Camera.Reset(_remoteMap.Spawns[0], _remoteMap);
             _clientSendTimer = 0; _view = View.ClientBattle; return;
         }
         if (lobby == null) return;
@@ -320,15 +320,16 @@ internal static partial class Program
             _clientRound = snapshot.Round; _clientCameraReady = false; Juice.Clear(); Feed.Clear();
             _secondary = _ability = _ultimate = _taunt = false;
         }
-        if (snapshot?.Finished == true && !chatActive && Click(RematchButton)) _client.RequestRematch();
         var local = snapshot?.Scores.FirstOrDefault(p => p.Id == _client.PlayerId);
         var player = snapshot?.Fighters.FirstOrDefault(f => f.Id == local?.FighterId);
         if (player != null && _remoteMap != null)
         {
-            if (!_clientCameraReady) { Camera.Reset(player.Position, _remoteMap.Width, _remoteMap.Height); _clientCameraReady = true; }
-            Camera.Update(player.Position, _remoteMap.Width, _remoteMap.Height, dt);
+            if (!_clientCameraReady) { Camera.Reset(player.Position, _remoteMap); _clientCameraReady = true; }
+            UpdateCameraInput(!chatActive && snapshot?.Finished != true, player.Position, _remoteMap);
         }
-        if (!chatActive && snapshot?.Finished != true)
+        else SetBattleCursor(false);
+        if (snapshot?.Finished == true && !chatActive && Click(RematchButton)) _client.RequestRematch();
+        if (!chatActive && player != null && snapshot?.Finished != true)
         {
             _secondary |= Raylib.IsMouseButtonPressed(MouseButton.Right);
             _ability |= Raylib.IsKeyPressed(KeyboardKey.E);
@@ -340,44 +341,42 @@ internal static partial class Program
         if (_clientSendTimer >= 1f / 20)
         {
             _clientSendTimer = 0;
-            Vector2 move = chatActive || snapshot?.Finished == true ? Vector2.Zero : new Vector2(
-                (Raylib.IsKeyDown(KeyboardKey.D) ? 1 : 0) - (Raylib.IsKeyDown(KeyboardKey.A) ? 1 : 0),
-                (Raylib.IsKeyDown(KeyboardKey.S) ? 1 : 0) - (Raylib.IsKeyDown(KeyboardKey.W) ? 1 : 0));
-            _client.Input(new FighterInput(move, Camera.ScreenToWorld(MouseLogical() - Juice.ShakeOffset),
-                !chatActive && snapshot?.Finished != true && Raylib.IsMouseButtonDown(MouseButton.Left), _secondary, _ability, _ultimate, _taunt));
+            bool playing = !chatActive && player != null && _remoteMap != null && snapshot?.Finished != true;
+            Vector2 aim = _remoteMap != null ? Camera.Aim(_remoteMap) : Vector2.Zero;
+            _client.Input(new FighterInput(playing ? BattleMove() : Vector2.Zero, aim,
+                playing && Raylib.IsMouseButtonDown(MouseButton.Left), _secondary, _ability, _ultimate, _taunt));
             _secondary = _ability = _ultimate = _taunt = false;
         }
         if (snapshot != null) { Feed.RemoveAll(e => e.Until < snapshot.Time); Juice.Update(dt, SnapshotVisuals(snapshot)); }
     }
     private static bool _clientCameraReady;
     private static int _clientRound;
+    private static void DrawBattleScene(CyrillicFont font, ArenaDefinition map, ArenaRuntime runtime, MatchSnapshot snapshot, FighterState self)
+    {
+        Raylib.DrawRectangleGradientV(0, 0, Width, 700, new Color(22, 36, 54), new Color(100, 132, 146));
+        Camera3D camera = Battle3D.Camera(Camera, Juice.ShakeOffset);
+        Raylib.BeginMode3D(camera);
+        ArenaRenderer3D.Draw(map, runtime, snapshot, snapshot.Time, camera);
+        Juice.DrawWorld3D();
+        Raylib.EndMode3D();
+        Battle3D.DrawLabels(font, snapshot, camera, map, self.Id);
+        Juice.DrawOverlay3D(font, SnapshotVisuals(snapshot), L, camera);
+        if (self.Blind) { Raylib.DrawRectangle(0, 0, Width, 700, new Color(13, 16, 25, 205)); font.Draw(L("Обзор ограничен!"), new Vector2(460, 300), 30, Color.White); }
+        Battle3D.DrawReticle();
+        Hud.DrawFeed(font, Feed.Select(m => m.Text));
+        Hud.Draw(font, self, L); Hud.DrawMinimap(map, snapshot.Fighters, self);
+    }
     private static void DrawClientBattle(CyrillicFont font)
     {
         var snapshot = _client?.Interpolator.Sample(); var lobby = _client?.Lobby;
         if (snapshot == null || lobby == null || _remoteMap == null || _remoteRuntime == null)
         { font.Draw(L("Ожидание снимка мира..."), new Vector2(400, 330), 22, Color.White); return; }
         _remoteRuntime.ApplyPickupState(snapshot.PickupsAvailable, snapshot.Time);
-        Raylib.BeginMode2D(new Camera2D(Juice.ShakeOffset, Camera.TopLeft, 0, 1));
-        ArenaRenderer.Draw(_remoteMap, _remoteRuntime, snapshot.Time);
-        foreach (var pulse in snapshot.Pulses)
-        {
-            Raylib.DrawCircleV(pulse.Position, pulse.Radius, pulse.Area ? new Color(105, 197, 224, 55) : new Color(255, 185, 100, 70));
-            Raylib.DrawCircleLinesV(pulse.Position, pulse.Radius, pulse.Area ? Color.SkyBlue : Color.Orange);
-        }
-        foreach (var projectile in snapshot.Projectiles)
-            Raylib.DrawCircleV(projectile.Position, projectile.Radius, projectile.CharacterId == "spider" ? Color.RayWhite : Color.SkyBlue);
-        foreach (var fighter in snapshot.Fighters) FighterRenderer.DrawRemote(fighter, font, snapshot.Time);
-        Juice.Draw(font, SnapshotVisuals(snapshot), L);
-        Raylib.EndMode2D();
         var local = snapshot.Scores.FirstOrDefault(p => p.Id == _client!.PlayerId);
         var self = snapshot.Fighters.FirstOrDefault(f => f.Id == local?.FighterId);
-        if (self?.Blind == true) { Raylib.DrawRectangle(0, 0, Width, 700, new Color(13, 16, 25, 205)); font.Draw(L("Обзор ограничен!"), new Vector2(460, 300), 30, Color.White); }
-        Hud.DrawFeed(font, Feed.Select(m => m.Text));
-        if (self != null)
-        {
-            Hud.Draw(font, self, L); Hud.DrawMinimap(_remoteMap, snapshot.Fighters, self);
-            if (snapshot.Finished) DrawRoundEnd(font, snapshot.WinnerTeam, self.Team, lobby.Players);
-        }
+        if (self == null) { font.Draw(L("Ожидание игрока..."), new Vector2(400, 330), 22, Color.White); return; }
+        DrawBattleScene(font, _remoteMap, _remoteRuntime, snapshot, self);
+        if (snapshot.Finished) DrawRoundEnd(font, snapshot.WinnerTeam, self.Team, lobby.Players);
         if (!_client!.Connected) font.Draw(_client.Status, new Vector2(300, 290), 20, Color.Red);
         DrawBattleOverlay(font, snapshot.Scores);
     }
@@ -408,7 +407,7 @@ internal static partial class Program
     private static void ResetHostRound()
     {
         _world = _host!.World; _player = _host.LocalFighter;
-        Camera.Reset(_player!.Position, _world!.Width, _world.Height); _accumulator = 0;
+        Camera.Reset(_player!.Position, _world!.Arena!); _accumulator = 0;
         _secondary = _ability = _ultimate = _taunt = false; Feed.Clear(); Juice.Clear();
     }
     private static void DrawRoundEnd(CyrillicFont font, int winner, int localTeam, LobbyPlayer[] players)
@@ -478,6 +477,7 @@ internal static partial class Program
     private static void LeaveSession()
     {
         bool networked = _host != null || _client != null;
+        SetBattleCursor(false);
         CloseSessions(); if (networked) Loc.Mode = _menuLanguage; _world = null; _player = null; _remoteMap = null; _remoteRuntime = null;
         _clientCameraReady = false; _clientRound = 0; Juice.Clear(); _chatOpen = false; _chatDraft = ""; _chat.Clear(); Feed.Clear(); _view = View.ModeSelect;
     }

@@ -1,6 +1,7 @@
 using System.Numerics;
 using MellstroynostGame.Game;
 using MellstroynostGame.Language;
+using MellstroynostGame.Rendering;
 using Raylib_cs;
 
 namespace MellstroynostGame.UI;
@@ -30,7 +31,7 @@ public sealed class JuiceSystem
         }
         for (int i = _numbers.Count - 1; i >= 0; i--)
         {
-            var n = _numbers[i] with { Position = _numbers[i].Position + new Vector2(0, -45 * dt), Remaining = _numbers[i].Remaining - dt };
+            var n = _numbers[i] with { Remaining = _numbers[i].Remaining - dt };
             if (n.Remaining <= 0) _numbers.RemoveAt(i); else _numbers[i] = n;
         }
         for (int i = _bubbles.Count - 1; i >= 0; i--)
@@ -53,6 +54,36 @@ public sealed class JuiceSystem
         }
         _shake = Math.Max(0, _shake - dt);
         ShakeOffset = _shake > 0 ? new Vector2((Random.Shared.NextSingle() - .5f) * 7, (Random.Shared.NextSingle() - .5f) * 7) : Vector2.Zero;
+    }
+    public void DrawWorld3D()
+    {
+        foreach (var p in _particles)
+        {
+            int alpha = (int)(Math.Clamp(p.Remaining / p.Total, 0, 1) * 180);
+            Color c = p.Kind switch { "fog" => new Color(70, 73, 86, alpha), "mytya" => new Color(150, 230, 250, alpha),
+                "spider" => new Color(230, 230, 224, alpha), _ => new Color(255, 212, 99, alpha) };
+            Vector3 pos = new(p.Position.X, 25 + (1 - p.Remaining / p.Total) * 45, p.Position.Y);
+            if (p.Kind is "spider" or "mytya") Raylib.DrawSphereWires(pos, p.Size, 4, 6, c);
+            else Raylib.DrawSphere(pos, p.Size, c);
+        }
+    }
+    public void DrawOverlay3D(CyrillicFont font, IEnumerable<VisualFighter> fighters, Func<string, string> translate, Camera3D camera)
+    {
+        foreach (var n in _numbers)
+        {
+            float height = 60 + (1 - n.Remaining / .85f) * 50;
+            if (Battle3D.Project(new Vector3(n.Position.X, height, n.Position.Y), camera, out var screen))
+                font.Draw("-" + MathF.Ceiling(n.Amount), screen, 20, Color.Yellow);
+        }
+        var positions = fighters.ToDictionary(f => f.Id, f => f.Position);
+        foreach (var bubble in _bubbles)
+        {
+            Vector2 world = positions.GetValueOrDefault(bubble.FighterId, bubble.Position);
+            if (!Battle3D.Project(new Vector3(world.X, 85, world.Y), camera, out var screen)) continue;
+            screen += new Vector2(-50, -20);
+            Raylib.DrawRectangle((int)screen.X, (int)screen.Y, 110, 27, new Color(245, 248, 237, 230));
+            font.Draw(translate("Ну что, друг!"), screen + new Vector2(6, 6), 13, Color.Black);
+        }
     }
     public void Draw(CyrillicFont font, IEnumerable<VisualFighter> fighters, Func<string, string> translate)
     {

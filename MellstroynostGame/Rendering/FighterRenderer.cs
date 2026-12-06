@@ -24,6 +24,7 @@ public static class FighterRenderer
             if (assets.TryTexture(id + ".png", out var texture)) Sprites[id] = texture;
     }
     public static void ClearSprites() => Sprites.Clear();
+    public static bool TryGetSprite(string characterId, out Texture2D texture) => Sprites.TryGetValue(characterId, out texture);
     public static void RegisterPortrait(string characterId, Action<Vector2, float, float> draw)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(characterId);

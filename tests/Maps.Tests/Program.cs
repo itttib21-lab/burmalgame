@@ -120,6 +120,28 @@ ArenaDefinition WallMap() => new ArenaBuilder("test", "Тест", ArenaSeason.Ye
     var warning = new ArenaHazard(HazardKind.FallingObject, Vector2.Zero, 50);
     Check("warning precedes impact", ArenaRuntime.IsWarning(warning, 2.5f) && !ArenaRuntime.IsActive(warning, 2.5f) && ArenaRuntime.IsActive(warning, 3.1f));
 }
+{
+    var open = new ArenaBuilder("camera3d", "camera3d", ArenaSeason.Year2025, palette, "", 1000, 700).Spawn(.5f, .3f).Build();
+    var rig = new ThirdPersonRig(); Vector2 player = new(500, 200);
+    rig.Reset(player, open);
+    Check("3D camera faces map centre", Vector2.Dot(rig.Forward, new Vector2(0, 1)) > .99f);
+    Check("3D forward movement relative to camera", Vector2.Distance(rig.Movement(0, 1), rig.Forward) < .001f);
+    Check("3D diagonal movement normalized", Math.Abs(rig.Movement(1, 1).Length() - 1) < .001f);
+    Vector2 aim = rig.Aim(open);
+    float groundTime = -rig.Position.Y / rig.Direction.Y;
+    Vector3 intersection = rig.Position + rig.Direction * groundTime;
+    Check("reticle aims at floor", Vector2.Distance(aim, new Vector2(intersection.X, intersection.Z)) < .001f && Vector2.Dot(aim - player, rig.Forward) > 0);
+    rig.Look(new Vector2(100, -50)); rig.UpdatePosition(player, open);
+    Check("mouse rotates 3D camera", rig.Forward.X > .2f && rig.Pitch < 0);
+    var obstructed = new ArenaBuilder("camera-wall", "wall", ArenaSeason.Year2025, palette, "", 1000, 700)
+        .Spawn(.5f, .3f).Wall(.4f, .14f, .25f, .03f).Build();
+    rig.Reset(player, obstructed);
+    Check("3D camera stops in front of wall", rig.Position.Z > obstructed.Walls[0].Bounds.Bottom);
+    rig.Look(new Vector2(0, 500)); rig.UpdatePosition(player, obstructed);
+    Check("reticle stays in front near wall", Vector2.Dot(rig.Aim(obstructed) - player, rig.Forward) >= 40);
+    rig.Look(new Vector2(float.NaN, 1));
+    Check("nonfinite mouse delta ignored", float.IsFinite(rig.Yaw) && float.IsFinite(rig.Pitch));
+}
 if (failures != 0) return 1;
 Console.WriteLine("All map tests passed.");
 return 0;

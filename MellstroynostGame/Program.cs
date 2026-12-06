@@ -18,7 +18,8 @@ internal static partial class Program
     private static readonly CharacterRegistry Registry = CharacterRegistry.CreateDefault();
     private static readonly LocalizationService Loc = new();
     private static readonly ArenaRegistry Maps = ArenaRegistry.CreateDefault();
-    private static readonly ArenaCamera Camera = new(Width, 700);
+    private static readonly ThirdPersonRig Camera = new();
+    private static bool _cursorCaptured;
     private static ArenaSeason _season = ArenaSeason.Years2022To2024;
     private static ArenaDefinition _selectedMap = Maps.All.First();
     private static readonly List<(string Text, float Until)> Feed = new();
@@ -62,7 +63,7 @@ internal static partial class Program
                 Raylib.EndDrawing();
             }
         }
-        finally { _audio = null; FighterRenderer.ClearSprites(); CloseSessions(); Raylib.UnloadRenderTexture(render); Raylib.CloseWindow(); }
+        finally { SetBattleCursor(false); _audio = null; FighterRenderer.ClearSprites(); CloseSessions(); Raylib.UnloadRenderTexture(render); Raylib.CloseWindow(); }
     }
 
     private static Rectangle ScreenDestination()
@@ -136,17 +137,36 @@ internal static partial class Program
             RecordTrainingKill(e);
         };
         _world = world; Feed.Clear(); _accumulator = 0;
-        Camera.Reset(_player.Position, world.Width, world.Height);
+        Camera.Reset(_player.Position, world.Arena!);
         _secondary = _ability = _ultimate = _taunt = false;
     }
+
+    private static void SetBattleCursor(bool captured)
+    {
+        if (_cursorCaptured == captured) return;
+        _cursorCaptured = captured;
+        if (captured) Raylib.DisableCursor(); else Raylib.EnableCursor();
+    }
+    private static void UpdateCameraInput(bool enabled, Vector2 position, ArenaDefinition map)
+    {
+        bool wasCaptured = _cursorCaptured;
+        SetBattleCursor(enabled);
+        // The first delta after capturing can be a cursor-warp, not intentional movement.
+        if (enabled && wasCaptured) Camera.Look(Raylib.GetMouseDelta());
+        Camera.UpdatePosition(position, map);
+    }
+    private static Vector2 BattleMove() => Camera.Movement(
+        (Raylib.IsKeyDown(KeyboardKey.D) ? 1 : 0) - (Raylib.IsKeyDown(KeyboardKey.A) ? 1 : 0),
+        (Raylib.IsKeyDown(KeyboardKey.W) ? 1 : 0) - (Raylib.IsKeyDown(KeyboardKey.S) ? 1 : 0));
 
     private static void UpdateGame(float dt)
     {
         _host?.Pump();
         bool chatActive = UpdateChat();
         if (!chatActive && Raylib.IsKeyPressed(KeyboardKey.Escape)) { LeaveSession(); return; }
-        var world = _world!; var player = _player!;
+        var world = _world!; var player = _player!; var map = world.Arena!;
         bool finished = _host?.MatchFinished ?? TrainingFinished(world);
+        UpdateCameraInput(!chatActive && !finished, player.Position, map);
         if (finished && !chatActive && Click(RematchButton))
         {
             if (_host != null) { if (_host.Rematch()) ResetHostRound(); }
@@ -165,10 +185,8 @@ internal static partial class Program
         while (_accumulator >= Step)
         {
             var inputs = new Dictionary<int, FighterInput>();
-            Vector2 move = new((Raylib.IsKeyDown(KeyboardKey.D) ? 1 : 0) - (Raylib.IsKeyDown(KeyboardKey.A) ? 1 : 0),
-                (Raylib.IsKeyDown(KeyboardKey.S) ? 1 : 0) - (Raylib.IsKeyDown(KeyboardKey.W) ? 1 : 0));
-            if (chatActive) move = Vector2.Zero;
-            inputs[player.Id] = new FighterInput(move, Camera.ScreenToWorld(MouseLogical() - Juice.ShakeOffset), !chatActive && Raylib.IsMouseButtonDown(MouseButton.Left), _secondary, _ability, _ultimate, _taunt);
+            Vector2 move = chatActive || finished ? Vector2.Zero : BattleMove();
+            inputs[player.Id] = new FighterInput(move, Camera.Aim(map), !chatActive && !finished && Raylib.IsMouseButtonDown(MouseButton.Left), _secondary, _ability, _ultimate, _taunt);
             if (_host != null) _host.Step(Step, inputs[player.Id]);
             else
             {
@@ -179,7 +197,7 @@ internal static partial class Program
             _accumulator -= Step;
         }
         Feed.RemoveAll(e => e.Until < world.Time);
-        Camera.Update(player.Position, world.Width, world.Height, dt);
+        Camera.UpdatePosition(player.Position, map);
         Juice.Update(dt, WorldVisuals(world));
     }
 
@@ -225,27 +243,9 @@ internal static partial class Program
     private static void DrawGame(CyrillicFont font)
     {
         var world = _world!; var player = _player!;
-        Raylib.BeginMode2D(new Camera2D(Juice.ShakeOffset, Camera.TopLeft, 0, 1));
-        ArenaRenderer.Draw(world.Arena!, world.MapRuntime!, world.Time);
-        foreach (var pulse in world.Pulses)
-        {
-            Raylib.DrawCircleV(pulse.Position, pulse.Radius, pulse.Area ? new Color(105, 197, 224, 55) : new Color(255, 185, 100, 70));
-            Raylib.DrawCircleLinesV(pulse.Position, pulse.Radius, pulse.Area ? Color.SkyBlue : Color.Orange);
-        }
-        foreach (var projectile in world.Projectiles)
-            Raylib.DrawCircleV(projectile.Position, projectile.Radius, projectile.Owner.CharacterId == "spider" ? Color.RayWhite : Color.SkyBlue);
-        foreach (var fighter in world.Fighters) FighterRenderer.Draw(fighter, font, world.Time);
-        Juice.Draw(font, WorldVisuals(world), L);
-        Raylib.EndMode2D();
-        if (player.HasEffect(EffectKind.Blind))
-        {
-            Raylib.DrawRectangle(0, 0, Width, 700, new Color(13, 16, 25, 205));
-            font.Draw(L("Обзор ограничен!"), new Vector2(460, 300), 30, Color.White);
-        }
         var snapshot = SnapshotBuilder.Create(world, 0, _host?.Lobby.Players ?? TrainingScores());
         var self = snapshot.Fighters.First(f => f.Id == player.Id);
-        Hud.DrawFeed(font, Feed.Select(m => m.Text));
-        Hud.Draw(font, self, L); Hud.DrawMinimap(world.Arena!, snapshot.Fighters, self);
+        DrawBattleScene(font, world.Arena!, world.MapRuntime!, snapshot, self);
         bool finished = _host?.MatchFinished ?? TrainingFinished(world);
         if (finished)
         {
