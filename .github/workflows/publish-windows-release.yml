@@ -1,0 +1,33 @@
+name: Publish Windows release
+
+on:
+  push:
+    branches:
+      - arena/2944f122-burmalgame
+    paths:
+      - .github/workflows/publish-windows-release.yml
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    if: github.event.head_commit.message == 'Publish Windows v0.1.0 release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the verified Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: Mellstroynost-win-x64
+          run-id: 47656152895
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release
+      - name: Upload executable and publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test -s release/Mellstroynost.exe
+          gh release upload v0.1.0 release/Mellstroynost.exe
+          gh release edit v0.1.0 --draft=false
