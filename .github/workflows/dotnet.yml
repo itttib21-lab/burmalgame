@@ -38,3 +38,10 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path "MellstroynostGame/bin/Release/net8.0/win-x64/publish/Mellstroynost.exe")) { throw "Mellstroynost.exe missing" }
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mellstroynost-win-x64
+          path: MellstroynostGame/bin/Release/net8.0/win-x64/publish/Mellstroynost.exe
+          if-no-files-found: error
+          retention-days: 30
