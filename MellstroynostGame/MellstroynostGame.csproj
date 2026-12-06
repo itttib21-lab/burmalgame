@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Mellstroynost</AssemblyName>
+    <RootNamespace>MellstroynostGame</RootNamespace>
+
+    <!-- Specify the runtime on the publish command line. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Raylib-cs" Version="7.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built-in font and its license travel inside the managed assembly and single-file publish. -->
+    <EmbeddedResource Include="Assets/Fonts/DejaVuSans.ttf" LogicalName="MellstroynostGame.Assets.Fonts.DejaVuSans.ttf" />
+    <EmbeddedResource Include="Assets/Fonts/DejaVuSans-LICENSE.txt" LogicalName="MellstroynostGame.Assets.Fonts.DejaVuSans-LICENSE.txt" />
+    <!-- Optional assets present at build time are bundled; files beside the executable can override them. -->
+    <EmbeddedResource Include="Assets/Textures/*.png" LogicalName="MellstroynostGame.Assets.Textures.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets/Audio/*.wav;Assets/Audio/*.mp3" LogicalName="MellstroynostGame.Assets.Audio.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

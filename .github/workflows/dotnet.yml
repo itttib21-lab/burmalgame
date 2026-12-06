@@ -1,0 +1,40 @@
+name: .NET build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build solution with Raylib-cs
+        run: dotnet build MellstroynostGame.sln --configuration Release
+      - name: Run logic checks
+        run: |
+          dotnet run --no-build --configuration Release --project tests/Language.Tests/Language.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/Combat.Tests/Combat.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/Maps.Tests/Maps.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/Network.Pure.Tests/Network.Pure.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/AssetPackaging.Tests/AssetPackaging.Tests.csproj
+
+  windows-publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish self-contained Windows executable
+        run: dotnet publish MellstroynostGame/MellstroynostGame.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=embedded -p:AssemblyName=Mellstroynost
+      - name: Check executable name
+        shell: pwsh
+        run: |
+          if (!(Test-Path "MellstroynostGame/bin/Release/net8.0/win-x64/publish/Mellstroynost.exe")) { throw "Mellstroynost.exe missing" }
