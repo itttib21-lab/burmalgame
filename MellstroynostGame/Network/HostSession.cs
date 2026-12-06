@@ -1,3 +1,4 @@
+using System.Net;
 using System.Diagnostics;
 using System.Numerics;
 using System.Text.Json;
@@ -51,12 +52,12 @@ public sealed class HostSession : IDisposable
     public int WinnerTeam => MatchFinished && ActiveTeams.Length == 1 ? ActiveTeams[0] : -1;
     private int[] ActiveTeams => _slots.Where(s => s.Fighter?.IsAlive == true).Select(s => s.Team).Distinct().ToArray();
 
-    public HostSession(int port, string name, string character, ArenaDefinition map, bool funny, CharacterRegistry characters, ArenaRegistry maps, IServerTransport? transport = null)
+    public HostSession(int port, string name, string character, ArenaDefinition map, bool funny, CharacterRegistry characters, ArenaRegistry maps, IServerTransport? transport = null, IPAddress? bindAddress = null)
     {
         name = Protocol.CleanText(name, Protocol.MaxName);
         if (name.Length == 0 || !characters.All.Any(c => c.Id == character)) throw new ArgumentException("Укажите ник и персонажа");
         _characters = characters; _maps = maps; Map = map; FunnyLanguage = funny;
-        _server = transport ?? new TcpGameServer(port);
+        _server = transport ?? new TcpGameServer(port, bindAddress);
         var host = new Slot(_nextPlayer++, 0, name, character, false);
         _slots.Add(host); LocalPlayerId = host.Id;
         UpdateTeams();

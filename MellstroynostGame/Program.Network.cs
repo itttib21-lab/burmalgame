@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Numerics;
 using MellstroynostGame.Game;
 using MellstroynostGame.Game.AI;
@@ -16,7 +18,7 @@ internal static partial class Program
     private static View _view = View.ModeSelect;
     private static bool _setupHost;
     private static LanguageMode _menuLanguage = LanguageMode.Hybrid;
-    private static string _nickname = "Игрок", _ip = "127.0.0.1", _port = "7777", _error = "";
+    private static string _nickname = "Игрок", _ip = "127.0.0.1", _bindIp = "0.0.0.0", _port = "7777", _error = "";
     private static int _focus = -1;
     private static HostSession? _host;
     private static ClientSession? _client;
@@ -137,18 +139,21 @@ internal static partial class Program
     private static void UpdateSetup()
     {
         if (Raylib.IsKeyPressed(KeyboardKey.Escape)) { _view = View.ModeSelect; return; }
-        for (int i = 0; i < 3; i++) if (Click(InputRect(i)) && !(_setupHost && i == 1)) _focus = i;
+        for (int i = 0; i < 3; i++) if (Click(InputRect(i))) _focus = i;
         if (_focus >= 0)
         {
-            string value = _focus == 0 ? _nickname : _focus == 1 ? _ip : _port;
+            string value = _focus == 0 ? _nickname : _focus == 1 ? (_setupHost ? _bindIp : _ip) : _port;
             value = ReadTyped(value, _focus == 0 ? Protocol.MaxName : _focus == 1 ? 45 : 5, _focus == 2, _focus == 1);
-            if (_focus == 0) _nickname = value; else if (_focus == 1) _ip = value; else _port = value;
+            if (_focus == 0) _nickname = value; else if (_focus == 1) { if (_setupHost) _bindIp = value; else _ip = value; } else _port = value;
         }
         if (Click(new Rectangle(470, 490, 280, 52)))
         {
             _focus = -1;
             if (!int.TryParse(_port, out int port) || port is < 1 or > 65535 || Protocol.CleanText(_nickname, Protocol.MaxName).Length == 0)
             { _error = "Введите ник и порт от 1 до 65535"; return; }
+            string addressText = _setupHost ? _bindIp : _ip;
+            if (!IPAddress.TryParse(addressText, out var address) || address.AddressFamily != AddressFamily.InterNetwork || (!_setupHost && address.Equals(IPAddress.Any)))
+            { _error = "Введите корректный IPv4-адрес"; return; }
             if (_setupHost) { _view = View.CharacterMap; return; }
             try
             {
@@ -178,8 +183,8 @@ internal static partial class Program
     private static void DrawSetup(CyrillicFont font)
     {
         font.Draw(_setupHost ? L("Создать сервер") : L("Подключиться"), new Vector2(410, 115), 30, Color.White);
-        string[] labels = [L("Никнейм"), "IP", L("Порт TCP")];
-        string[] values = [_nickname, _setupHost ? "0.0.0.0" : _ip, _port];
+        string[] labels = [L("Никнейм"), _setupHost ? L("IP сервера") : "IP", L("Порт TCP")];
+        string[] values = [_nickname, _setupHost ? _bindIp : _ip, _port];
         for (int i = 0; i < 3; i++)
         {
             var r = InputRect(i); font.Draw(labels[i], new Vector2(250, r.Y + 12), 19, Color.LightGray);
@@ -188,6 +193,7 @@ internal static partial class Program
         }
         Button(font, new Rectangle(470, 490, 280, 52), _setupHost ? L("Далее: выбор карты") : L("Подключиться"));
         font.Draw(L("Нажмите на поле для ввода. Esc — назад."), new Vector2(345, 570), 17, Color.LightGray);
+        if (_setupHost) font.Draw(L("0.0.0.0 — все сетевые интерфейсы; либо введите свой локальный IPv4."), new Vector2(225, 600), 15, Color.LightGray);
         if (_error.Length > 0) font.Draw(_error, new Vector2(250, 620), 17, Color.Red);
     }
     private static void CreateHost(MellstroynostGame.Game.CharacterDefinition character)
@@ -195,7 +201,7 @@ internal static partial class Program
         try
         {
             _menuLanguage = Loc.Mode;
-            _host = new HostSession(int.Parse(_port), _nickname, character.Id, _selectedMap, Loc.Mode == LanguageMode.Hybrid, Registry, Maps);
+            _host = new HostSession(int.Parse(_port), _nickname, character.Id, _selectedMap, Loc.Mode == LanguageMode.Hybrid, Registry, Maps, bindAddress: IPAddress.Parse(_bindIp));
             _host.ChatReceived += OnChat; _host.KillReceived += OnRemoteKill;
             _host.DamageReceived += OnDamage; _host.AbilityReceived += OnAbility; _host.TauntReceived += OnTaunt;
             _chat.Clear(); Feed.Clear(); _error = ""; _view = View.Lobby;
@@ -353,7 +359,9 @@ internal static partial class Program
     private static int _clientRound;
     private static void DrawBattleScene(CyrillicFont font, ArenaDefinition map, ArenaRuntime runtime, MatchSnapshot snapshot, FighterState self)
     {
-        Raylib.DrawRectangleGradientV(0, 0, Width, 700, new Color(22, 36, 54), new Color(100, 132, 146));
+        Raylib.DrawRectangleGradientV(0, 0, Width, 700, new Color(74, 132, 199), new Color(220, 218, 185));
+        Raylib.DrawCircle(920, 95, 46, new Color(255, 238, 190, 100));
+        Raylib.DrawCircle(920, 95, 27, new Color(255, 243, 206, 210));
         Camera3D camera = Battle3D.Camera(Camera, Juice.ShakeOffset);
         Raylib.BeginMode3D(camera);
         ArenaRenderer3D.Draw(map, runtime, snapshot, snapshot.Time, camera);

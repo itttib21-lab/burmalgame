@@ -83,10 +83,12 @@ public sealed class TcpGameServer : IServerTransport
     private readonly Channel<NetEvent> _events = Channel.CreateBounded<NetEvent>(new BoundedChannelOptions(4096)
     { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
     private int _nextId;
-    public TcpGameServer(int port)
+    public TcpGameServer(int port, IPAddress? bindAddress = null)
     {
         if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
-        _listener = new TcpListener(IPAddress.Any, port); _listener.Start(); _ = AcceptLoop();
+        bindAddress ??= IPAddress.Any;
+        if (bindAddress.AddressFamily != AddressFamily.InterNetwork) throw new ArgumentException("Адрес сервера должен быть IPv4", nameof(bindAddress));
+        _listener = new TcpListener(bindAddress, port); _listener.Start(); _ = AcceptLoop();
     }
     private async Task AcceptLoop()
     {

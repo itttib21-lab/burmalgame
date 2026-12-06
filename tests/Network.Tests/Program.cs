@@ -17,8 +17,11 @@ var characters = CharacterRegistry.CreateDefault(); var maps = ArenaRegistry.Cre
 var palette = new ArenaPalette(new(1, 2, 3), new(2, 3, 4), new(3, 4, 5), new(4, 5, 6));
 var arena = new ArenaBuilder("test_net", "test", ArenaSeason.Year2025, palette, "test", 1000, 700)
     .Spawn(.2f, .5f).Spawn(.3f, .5f).Spawn(.6f, .5f).Spawn(.8f, .5f).Spawn(.8f, .8f).Build();
-maps.Register(arena); int port = Port();
-using var host = new HostSession(port, "Host", "arthur", arena, true, characters, maps);
+maps.Register(arena);
+try { using var invalid = new TcpGameServer(Port(), IPAddress.IPv6Loopback); Check("reject IPv6 bind", false); }
+catch (ArgumentException) { Check("reject IPv6 bind", true); }
+int port = Port();
+using var host = new HostSession(port, "Host", "arthur", arena, true, characters, maps, bindAddress: IPAddress.Loopback);
 using var first = new ClientSession("127.0.0.1", port, "Alice", "fog");
 using var second = new ClientSession("127.0.0.1", port, "Bob", "spider");
 async Task<bool> WaitUntil(Func<bool> condition, int maxMs = 5000)

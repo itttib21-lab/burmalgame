@@ -126,13 +126,19 @@ ArenaDefinition WallMap() => new ArenaBuilder("test", "Тест", ArenaSeason.Ye
     rig.Reset(player, open);
     Check("3D camera faces map centre", Vector2.Dot(rig.Forward, new Vector2(0, 1)) > .99f);
     Check("3D forward movement relative to camera", Vector2.Distance(rig.Movement(0, 1), rig.Forward) < .001f);
+    Vector3 view = new(rig.Forward.X, 0, rig.Forward.Y);
+    Vector3 screenRight = Vector3.Normalize(Vector3.Cross(view, Vector3.UnitY));
+    var right = rig.Movement(1, 0);
+    Check("D moves screen-right, A screen-left", Vector3.Dot(new Vector3(right.X, 0, right.Y), screenRight) > .99f && Vector2.Distance(rig.Movement(-1, 0), -right) < .001f);
+    float initialPitch = rig.Pitch; rig.Look(new Vector2(0, -20));
+    Check("mouse up looks up", rig.Pitch > initialPitch);
     Check("3D diagonal movement normalized", Math.Abs(rig.Movement(1, 1).Length() - 1) < .001f);
     Vector2 aim = rig.Aim(open);
     float groundTime = -rig.Position.Y / rig.Direction.Y;
     Vector3 intersection = rig.Position + rig.Direction * groundTime;
     Check("reticle aims at floor", Vector2.Distance(aim, new Vector2(intersection.X, intersection.Z)) < .001f && Vector2.Dot(aim - player, rig.Forward) > 0);
     rig.Look(new Vector2(100, -50)); rig.UpdatePosition(player, open);
-    Check("mouse rotates 3D camera", rig.Forward.X > .2f && rig.Pitch < 0);
+    Check("mouse right turns camera right", rig.Forward.X < -.2f && rig.Pitch < 0);
     var obstructed = new ArenaBuilder("camera-wall", "wall", ArenaSeason.Year2025, palette, "", 1000, 700)
         .Spawn(.5f, .3f).Wall(.4f, .14f, .25f, .03f).Build();
     rig.Reset(player, obstructed);

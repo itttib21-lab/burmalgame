@@ -11,7 +11,8 @@ public sealed class ThirdPersonRig
     public Vector3 Position { get; private set; }
     public Vector3 Direction { get; private set; }
     public Vector2 Forward => new(MathF.Sin(Yaw), MathF.Cos(Yaw));
-    public Vector2 Right => new(Forward.Y, -Forward.X);
+    // Camera screen-right is cross(look, up) in raylib's right-handed X/Z world.
+    public Vector2 Right => new(-Forward.Y, Forward.X);
 
     public void Reset(Vector2 player, ArenaDefinition map)
     {
@@ -23,7 +24,7 @@ public sealed class ThirdPersonRig
     public void Look(Vector2 mouseDelta)
     {
         if (!float.IsFinite(mouseDelta.X) || !float.IsFinite(mouseDelta.Y)) return;
-        Yaw = MathF.IEEERemainder(Yaw + Math.Clamp(mouseDelta.X, -500, 500) * Sensitivity, MathF.Tau);
+        Yaw = MathF.IEEERemainder(Yaw - Math.Clamp(mouseDelta.X, -500, 500) * Sensitivity, MathF.Tau);
         Pitch = Math.Clamp(Pitch - Math.Clamp(mouseDelta.Y, -500, 500) * Sensitivity, -1.05f, -.12f);
     }
     public Vector2 Movement(float strafe, float forward) => Math2D.ClampLength(Right * strafe + Forward * forward, 1);
