@@ -56,6 +56,7 @@ for (int i = 0; i < 10; i++) host.Step(1f / 60, new FighterInput(Vector2.Zero, n
 Check("fog mimic authoritative", fog.DisplayCharacterId != "fog" && fog.DisplayName != "Alice");
 Check("mimic state replicated", await WaitUntil(() => first.Interpolator.Latest?.Fighters.Any(f => f.Id == fog.Id && f.CharacterId != "fog" && f.DisplayName != "Alice") == true));
 var hostFighter = host.LocalFighter!;
+foreach (var other in host.World!.Fighters.Where(f => f != hostFighter && f != fog)) other.Position = new Vector2(850, 600);
 fog.Position = hostFighter.Position + new Vector2(40, 0);
 host.World.Area(hostFighter, 100, 1000);
 for (int i = 0; i < 5; i++) host.Step(1f / 60, new FighterInput(Vector2.Zero, new Vector2(500, 350)));
