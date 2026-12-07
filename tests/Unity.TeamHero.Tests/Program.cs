@@ -71,14 +71,14 @@ Check("healing cannot pass walls", TeamHeroRules.HealAllies(blockedWorld, medic,
 {
     var w = new World(arena);
     var tank = new Fog("tank", 0, new Vector2(150, 100));
-    var ally = new Arthur("ally", 0, new Vector2(250, 100));
-    w.Add(tank); w.Add(ally); ally.Health = 50;
+    var wallAlly = new Arthur("ally", 0, new Vector2(250, 100));
+    w.Add(tank); w.Add(wallAlly); wallAlly.Health = 50;
     var cfg = new TeamHeroConfig();
-    Check("shield cannot pass through wall", TeamHeroRules.ShieldAllies(w, tank, cfg) == 1 && ally.Shield == 0);
-    var medic = new Mytya("medic", 0, new Vector2(150, 150)); w.Add(medic);
-    Check("support bot does not heal through wall", !TeamHeroRules.SupportShouldUseAbility(w, medic, cfg));
-    medic.AddEffect(EffectKind.Stun, 1);
-    Check("support bot cleanses stun", TeamHeroRules.SupportShouldUseAbility(w, medic, cfg));
+    Check("shield cannot pass through wall", TeamHeroRules.ShieldAllies(w, tank, cfg) == 1 && wallAlly.Shield == 0);
+    var wallMedic = new Mytya("medic", 0, new Vector2(150, 150)); w.Add(wallMedic);
+    Check("support bot does not heal through wall", !TeamHeroRules.SupportShouldUseAbility(w, wallMedic, cfg));
+    wallMedic.AddEffect(EffectKind.Stun, 1);
+    Check("support bot cleanses stun", TeamHeroRules.SupportShouldUseAbility(w, wallMedic, cfg));
     cfg.tankShieldSeconds = 0;
     try { cfg.Validate(); Check("invalid shield config rejected", false); } catch (ArgumentOutOfRangeException) { }
 }
