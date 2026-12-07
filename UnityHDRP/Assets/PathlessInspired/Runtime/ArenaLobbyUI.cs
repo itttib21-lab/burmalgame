@@ -55,6 +55,7 @@ namespace Canyon
                 else if (teamMode) { teamMode = false; payloadMode = false; }
                 else { teamMode = true; payloadMode = false; }
             }
+            if (!string.IsNullOrEmpty(lobbyError)) GUI.Label(new Rect(42, 94, 550, 35), lobbyError, lobbySmall);
             GUI.Label(new Rect(650, 100, 300, 50), characterNames[selectedCharacter], lobbyBig);
             Panel(new Rect(1200, 165, 345, 285), new Color(.035f, .075f, .14f, .84f));
             GUI.Label(new Rect(1225, 185, 300, 40), lobbyTab == 2 ? "ВЫБОР АРЕНЫ" : "БОЕЦ", lobbyTitle);

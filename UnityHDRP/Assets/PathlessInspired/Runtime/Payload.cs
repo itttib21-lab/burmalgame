@@ -20,7 +20,7 @@ namespace Canyon
         {
             if (!Positive(escortRadius) || !Positive(movementSpeed) || !Positive(roundSeconds) || !Positive(cartRadius) ||
                 float.IsNaN(checkpointBonusSeconds) || float.IsInfinity(checkpointBonusSeconds) || checkpointBonusSeconds < 0)
-                throw new ArgumentOutOfRangeException("Payload settings must be finite and positive.");
+                throw new ArgumentOutOfRangeException("Payload settings must be finite; speed, radius and duration must be positive, and checkpoint bonus must be nonnegative.");
         }
         static bool Positive(float x) => x > 0 && !float.IsNaN(x) && !float.IsInfinity(x);
     }

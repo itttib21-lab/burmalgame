@@ -38,6 +38,7 @@ namespace Canyon
         string[] characterNames = { "Артур", "Герман", "Фог", "Мытя", "Паучность" };
         int selectedCharacter, selectedMap;
         string nickname = "Игрок";
+        string lobbyError;
         bool inMatch, ended, secondary, ability, ultimate, taunt;
         float accumulator;
         const float Tick = 1f / 60f;
@@ -71,7 +72,13 @@ namespace Canyon
             arena = maps.All.ElementAt(selectedMap); scene.BuildArena(arena);
             world = new World(arena); rig = new ThirdPersonRig();
             string name = string.IsNullOrWhiteSpace(nickname) ? "Игрок" : nickname.Trim();
-            if (teamMode) StartTeamBattle(name);
+            lobbyError = null;
+            if (teamMode)
+            {
+                try { StartTeamBattle(name); }
+                catch (System.ArgumentException e) { MatchStartError(e); return; }
+                catch (System.InvalidOperationException e) { MatchStartError(e); return; }
+            }
             else
             {
                 player = characters.Create(characterIds[selectedCharacter], name, 0, arena.Spawns[0]); world.Add(player);
@@ -94,6 +101,13 @@ namespace Canyon
             pulseMaterial = scene.FighterPaint(new Color(1f, .52f, .12f));
             SyncFighters(); accumulator = 0; secondary = ability = ultimate = taunt = false; ended = false; inMatch = true;
             Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; UpdateCamera();
+        }
+        void MatchStartError(System.Exception error)
+        {
+            Debug.LogError("Cannot start team match: " + error.Message);
+            CleanMatch(false);
+            scene.BuildArena(maps.Get("bird"));
+            lobbyError = "Не удалось начать матч. Проверь настройки и карту.";
         }
         void Update()
         {
