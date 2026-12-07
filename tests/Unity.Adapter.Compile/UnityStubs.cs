@@ -13,7 +13,7 @@ namespace UnityEngine
  public struct Quaternion { public static Quaternion identity=>new Quaternion(); public static Quaternion Euler(float x,float y,float z)=>new Quaternion(); public static Quaternion LookRotation(Vector3 v)=>new Quaternion(); public static Quaternion LookRotation(Vector3 v,Vector3 u)=>new Quaternion(); public static Quaternion Slerp(Quaternion a,Quaternion b,float t)=>a; }
  public struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a=1){this.r=r;this.g=g;this.b=b;this.a=a;} public static Color white=>new Color(); public static Color Lerp(Color a,Color b,float t)=>a; }
  public static class Mathf { public const float PI=(float)Math.PI; public static float Sin(float f)=>0; public static float Cos(float f)=>0; public static float Exp(float f)=>0; public static float Abs(float f)=>0; public static float Min(float a,float b)=>0; public static float Max(float a,float b)=>0; public static int Max(int a,int b)=>0; public static int Min(int a,int b)=>0; public static float Clamp(float v,float a,float b)=>0; public static float Clamp01(float v)=>0; public static float Lerp(float a,float b,float t)=>0; public static float MoveTowards(float a,float b,float d)=>0; public static int CeilToInt(float v)=>0; }
- public static class Time { public static float deltaTime,time,unscaledTime; }
+ public static class Time { public static float deltaTime,time,unscaledTime,timeScale; }
  public static class Application { public static int targetFrameRate; }
  public static class Debug { public static void LogError(string s){} }
  public enum PrimitiveType { Cube, Sphere, Capsule, Cylinder }
@@ -36,7 +36,8 @@ namespace UnityEngine
  public enum CursorLockMode { None, Locked }
  public static class Cursor { public static CursorLockMode lockState; public static bool visible; }
  public enum KeyCode { Escape,E,Q,T,Tab }
- public static class Input { public static bool GetKeyDown(KeyCode k)=>false; public static bool GetKey(KeyCode k)=>false; public static bool GetMouseButton(int i)=>false; public static bool GetMouseButtonDown(int i)=>false; public static float GetAxisRaw(string s)=>0; }
+ public static class Input { public static bool GetKeyDown(KeyCode k)=>false; public static bool GetKey(KeyCode k)=>false; public static bool GetMouseButton(int i)=>false; public static bool GetMouseButtonDown(int i)=>false; public static float GetAxisRaw(string s)=>0; public static void ResetInputAxes(){} }
+ public static class PlayerPrefs { public static float GetFloat(string s,float d)=>d; public static int GetInt(string s,int d)=>d; public static void SetFloat(string s,float v){} public static void SetInt(string s,int v){} public static void Save(){} }
  public class Font:Object { }
  public static class Resources { public static T Load<T>(string s) where T:class => null; }
  public struct Rect { public float x,y,width,height; public Rect(float a,float b,float c,float d){x=a;y=b;width=c;height=d;} }

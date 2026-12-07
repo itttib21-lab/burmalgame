@@ -75,7 +75,7 @@ namespace Canyon
                 if (LobbyButton(new Rect(1435, 378, 80, 46), ">", Color.white)) ChangeCharacter((selectedCharacter + 1) % characterIds.Length);
             }
             if (LobbyButton(new Rect(1270, 805, 275, 62), audioFeedback.SoundEnabled ? "ЗВУК: ВКЛ" : "ЗВУК: ВЫКЛ", new Color(.72f, .80f, .84f)))
-                audioFeedback.SoundEnabled = !audioFeedback.SoundEnabled;
+            { audioFeedback.SoundEnabled = !audioFeedback.SoundEnabled; SavePreferences(); }
             string[] filters = { "ВСЕ", "ТАНК", "УРОН", "ПОДДЕРЖКА" };
             for (int i = 0; i < filters.Length; i++)
                 if (LobbyButton(new Rect(400 + i * 170, 735, 160, 46), filters[i], roleFilter == i ? new Color(.22f, .82f, .96f) : Color.white)) roleFilter = i;

@@ -20,6 +20,26 @@ foreach (var spawn in map.Spawns)
     UnityThirdPersonInput.Look(rig, 0, .2f);
     Check("mouse up looks up", rig.Pitch > pitch);
 }
+rig.Reset(map.Spawns[0], map);
+float yaw = rig.Yaw, pitch0 = rig.Pitch;
+UnityThirdPersonInput.Look(rig, .2f, .1f, 1f, false, false);
+float normalYawDelta = rig.Yaw - yaw, normalPitchDelta = rig.Pitch - pitch0;
+rig.Reset(map.Spawns[0], map);
+UnityThirdPersonInput.Look(rig, .2f, .1f, 1f, true, true);
+Check("opt-in inversion reverses both axes", Math.Abs((rig.Yaw - yaw) + normalYawDelta) < .0001f && Math.Abs((rig.Pitch - pitch0) + normalPitchDelta) < .0001f);
+rig.Reset(map.Spawns[0], map);
+UnityThirdPersonInput.Look(rig, .2f, 0, 2f, false, false);
+Check("sensitivity scales yaw", Math.Abs((rig.Yaw - yaw) - 2 * normalYawDelta) < .0001f);
+Check("sensitivity values clamped", MatchSettings.ClampSensitivity(-10) == .25f && MatchSettings.ClampSensitivity(500) == 2.5f && MatchSettings.ClampSensitivity(float.NaN) == 1f);
+var pause = new MatchPauseState();
+Check("cannot pause menu or finished match", !pause.Pause(false, false) && !pause.Pause(true, true));
+Check("pause active match", pause.Pause(true, false) && pause.Paused && !pause.Pause(true, false));
+pause.RequestExit();
+Check("exit needs confirmation", pause.ConfirmExit && !pause.Resume() && pause.Paused);
+pause.CancelExit();
+Check("cancel exit and resume", !pause.ConfirmExit && pause.Resume() && !pause.Paused && !pause.Resume());
+pause.Pause(true, false); pause.RequestExit(); pause.Reset();
+Check("cleanup clears pause and confirmation", !pause.Paused && !pause.ConfirmExit);
 if (failures > 0) return 1;
 Console.WriteLine("Unity camera and movement controls passed.");
 return 0;

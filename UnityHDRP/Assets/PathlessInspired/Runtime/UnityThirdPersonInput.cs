@@ -7,10 +7,13 @@ namespace Canyon
     public static class UnityThirdPersonInput
     {
         public static void Look(ThirdPersonRig rig, float mouseX, float mouseY)
+            => Look(rig, mouseX, mouseY, 1f, false, false);
+
+        public static void Look(ThirdPersonRig rig, float mouseX, float mouseY, float sensitivity, bool invertX, bool invertY)
         {
-            // Unity mouse Y increases upwards; the shared rig expects a down-positive delta.
-            // The shared raylib rig has the opposite handedness on the horizontal axis.
-            rig.Look(new Vector2(-mouseX * 45f, -mouseY * 45f));
+            // Default directions retain Unity's +Z handedness; inversion is opt-in.
+            float scale = MatchSettings.ClampSensitivity(sensitivity) * 45f;
+            rig.Look(new Vector2(-mouseX * scale * (invertX ? -1 : 1), -mouseY * scale * (invertY ? -1 : 1)));
         }
         public static Vector2 Movement(ThirdPersonRig rig, float horizontal, float vertical)
         {

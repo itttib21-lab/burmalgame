@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="../../UnityHDRP/Assets/Mellstroynost/Core/**/*.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/UnityThirdPersonInput.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/MatchSettings.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 </Project>

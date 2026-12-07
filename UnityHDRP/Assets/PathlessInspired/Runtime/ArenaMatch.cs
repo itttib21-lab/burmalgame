@@ -45,6 +45,7 @@ namespace Canyon
         void Start()
         {
             audioFeedback = gameObject.AddComponent<ArenaAudio>();
+            LoadPreferences();
             font = Resources.Load<Font>("Fonts/DejaVuSans"); Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             bodyMaterials = new[] {
                 scene.FighterPaint(new Color(.62f, .26f, .18f)), scene.FighterPaint(new Color(.27f, .37f, .57f)),
@@ -112,17 +113,26 @@ namespace Canyon
         void Update()
         {
             if (!inMatch) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) { CleanMatch(); return; }
-            if (ended) return;
-            UnityThirdPersonInput.Look(rig, Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y"));
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (ended) CleanMatch();
+                else if (pauseState.ConfirmExit) pauseState.CancelExit();
+                else if (pauseState.Paused) ResumeMatch();
+                else PauseMatch();
+                return;
+            }
+            if (ended || pauseState.Paused) return;
+            if (waitForMouseRelease && !Input.GetMouseButton(0) && !Input.GetMouseButton(1)) waitForMouseRelease = false;
+            if (skipNextLook) skipNextLook = false;
+            else UnityThirdPersonInput.Look(rig, Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y"), lookSensitivity, invertX, invertY);
             rig.UpdatePosition(player.Position, arena);
-            secondary |= Input.GetMouseButtonDown(1); ability |= Input.GetKeyDown(KeyCode.E); ultimate |= Input.GetKeyDown(KeyCode.Q); taunt |= Input.GetKeyDown(KeyCode.T);
+            secondary |= !waitForMouseRelease && Input.GetMouseButtonDown(1); ability |= Input.GetKeyDown(KeyCode.E); ultimate |= Input.GetKeyDown(KeyCode.Q); taunt |= Input.GetKeyDown(KeyCode.T);
             accumulator = Mathf.Min(accumulator + Time.deltaTime, .2f);
             while (accumulator >= Tick)
             {
                 var commands = new Dictionary<int, FighterInput>();
                 var move = UnityThirdPersonInput.Movement(rig, Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-                commands[player.Id] = new FighterInput(move, rig.Aim(arena), Input.GetMouseButton(0), secondary, ability, ultimate, taunt);
+                commands[player.Id] = new FighterInput(move, rig.Aim(arena), !waitForMouseRelease && Input.GetMouseButton(0), secondary, ability, ultimate, taunt);
                 foreach (var f in world.Fighters) if (f != player && f.OwnerId == 0 && f.IsAlive) commands[f.Id] = teamMode ? TeamBotInput(f) : world.BotInput(f);
                 if (teamMode) foreach (var f in world.Fighters)
                     if (commands.TryGetValue(f.Id, out var command))
@@ -206,6 +216,7 @@ namespace Canyon
         void CleanMatch(bool buildPreview = true)
         {
             bool wasPlaying = inMatch;
+            ReleasePause();
             ClearTeamBattle();
             inMatch = false; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             foreach (var v in views.Values) if (v) Destroy(v.gameObject); views.Clear(); lastPrimary.Clear(); appearance.Clear();
@@ -250,6 +261,7 @@ namespace Canyon
                 button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 17 };
             }
             if (!inMatch) { DrawLobby(); return; }
+            if (pauseState.Paused) { DrawPauseMenu(); return; }
             GUI.Box(new Rect(12, 12, 380, teamMode ? 156 : 130), "");
             GUI.Label(new Rect(25, 22, 355, 25), player.Name + "  HP: " + Mathf.CeilToInt(player.Health) + "/" + Mathf.CeilToInt(player.MaxHealth) + (player.Shield > 0 ? "  ЩИТ: " + Mathf.CeilToInt(player.Shield) : ""), text);
             GUI.Label(new Rect(25, 51, 355, 24), "ПКМ: " + player.Cooldown(AbilitySlot.Secondary).ToString("0.0") + "   E: " + player.Cooldown(AbilitySlot.Ability).ToString("0.0") + (teamMode ? "   Q откат: " : "   Q: ") + player.Cooldown(AbilitySlot.Ultimate).ToString("0.0"), text);
