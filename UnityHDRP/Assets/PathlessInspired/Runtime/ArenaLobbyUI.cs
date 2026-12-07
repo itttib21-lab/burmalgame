@@ -41,7 +41,7 @@ namespace Canyon
             nickname = GUI.TextField(new Rect(1240, 18, 290, 38), nickname, 16, lobbyField);
 
             Panel(new Rect(48, 480, 330, 307), new Color(.035f, .075f, .14f, .90f));
-            GUI.Label(new Rect(70, 500, 285, 40), teamMode ? "ЗАХВАТ 6 НА 6" : "СВОБОДНЫЙ БОЙ", lobbyTitle);
+            GUI.Label(new Rect(70, 500, 285, 40), teamMode ? (payloadMode ? "ГРУЗ 6 НА 6" : "ЗАХВАТ 6 НА 6") : "СВОБОДНЫЙ БОЙ", lobbyTitle);
             GUI.Label(new Rect(70, 550, 285, 30), "Карта: " + maps.All.ElementAt(selectedMap).Name, lobbySmall);
             GUI.Label(new Rect(70, 586, 180, 30), teamMode ? "Ботов: 11" : "Ботов: " + botCount, lobbySmall);
             if (!teamMode && LobbyButton(new Rect(230, 582, 50, 37), "−", Color.white)) botCount = Mathf.Max(1, botCount - 1);
@@ -49,7 +49,12 @@ namespace Canyon
             if (LobbyButton(new Rect(70, 638, 270, 56), "ВЫБРАТЬ КАРТУ", new Color(.78f, .86f, .90f))) lobbyTab = 2;
             if (LobbyButton(new Rect(70, 708, 270, 58), "ИГРАТЬ", new Color(1f, .9f, .15f))) Begin();
 
-            if (LobbyButton(new Rect(70, 792, 270, 46), teamMode ? "РЕЖИМ: ЗАХВАТ" : "РЕЖИМ: БОЙ", Color.white)) teamMode = !teamMode;
+            if (LobbyButton(new Rect(70, 792, 270, 46), teamMode ? (payloadMode ? "РЕЖИМ: ГРУЗ" : "РЕЖИМ: ЗАХВАТ") : "РЕЖИМ: БОЙ", Color.white))
+            {
+                if (teamMode && !payloadMode) payloadMode = true;
+                else if (teamMode) { teamMode = false; payloadMode = false; }
+                else { teamMode = true; payloadMode = false; }
+            }
             GUI.Label(new Rect(650, 100, 300, 50), characterNames[selectedCharacter], lobbyBig);
             Panel(new Rect(1200, 165, 345, 285), new Color(.035f, .075f, .14f, .84f));
             GUI.Label(new Rect(1225, 185, 300, 40), lobbyTab == 2 ? "ВЫБОР АРЕНЫ" : "БОЕЦ", lobbyTitle);

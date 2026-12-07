@@ -12,6 +12,7 @@ namespace Canyon
         public Shader emberShader;
         public ControlPointConfig controlPointSettings = new ControlPointConfig();
         public TeamHeroConfig teamHeroSettings = new TeamHeroConfig();
+        public PayloadConfig payloadSettings = new PayloadConfig();
         Material rock, earth, darkRock, wood, foliage, autumn, snow, white, black, gold, flame;
         Transform world;
         readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
@@ -40,6 +41,7 @@ namespace Canyon
             match.scene = this;
             match.controlPointSettings = controlPointSettings;
             match.teamHeroSettings = teamHeroSettings;
+            match.payloadSettings = payloadSettings;
         }
         Material Paint(Color color)
         {

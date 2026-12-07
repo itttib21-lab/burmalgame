@@ -120,7 +120,7 @@ namespace Canyon
                     if (current > previous + Tick && views.TryGetValue(f.Id, out var view)) { view.Attack(); if (f == player) audioFeedback.Attack(); }
                     lastPrimary[f.Id] = current;
                 }
-                if (teamMode) StepTeamBattle(Tick);
+                if (teamMode) { StepTeamBattle(Tick); if (ended) break; }
                 if (!teamMode && (!player.IsAlive || world.Fighters.Count(f => f.OwnerId == 0 && f.IsAlive) <= 1))
                 { ended = true; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; break; }
             }
@@ -203,7 +203,7 @@ namespace Canyon
             var go = new GameObject("Fighter " + fighter.Name); var view = go.AddComponent<ArenaFighterView>();
             int index = System.Array.IndexOf(characterIds, fighter.DisplayCharacterId);
             view.Initialize(fighter, bodyMaterials[index < 0 ? 0 : index], skinMaterial, darkMaterial, lightMaterial, accentMaterial);
-            if (teamMode && point != null)
+            if (teamMode && (point != null || payload != null))
             {
                 var marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 marker.name = "Team marker"; marker.transform.SetParent(go.transform, false);
@@ -251,7 +251,7 @@ namespace Canyon
             if (ended)
             {
                 GUI.Box(new Rect(Screen.width / 2f - 180, Screen.height / 2f - 90, 360, 180), "");
-                GUI.Label(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 70, 250, 35), (teamMode ? point.Winner == 0 : player.IsAlive) ? "Победа!" : "Поражение", title);
+                GUI.Label(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 70, 250, 35), (teamMode ? TeamWinner == 0 : player.IsAlive) ? "Победа!" : "Поражение", title);
                 if (GUI.Button(new Rect(Screen.width / 2f - 140, Screen.height / 2f - 15, 280, 40), "Реванш", button)) Begin();
                 if (GUI.Button(new Rect(Screen.width / 2f - 140, Screen.height / 2f + 32, 280, 40), "В меню", button)) CleanMatch();
             }

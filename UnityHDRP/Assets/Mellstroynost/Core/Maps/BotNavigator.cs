@@ -32,6 +32,18 @@ internal sealed class BotNavigator
         return cache.Route.Count == 0 ? Math2D.NormalizeOrZero(direct) : Math2D.NormalizeOrZero(cache.Route[0] - bot.Position);
     }
 
+    /// <summary>Returns a collision-free path including endpoints, or an empty list when no path exists.</summary>
+    public static List<Vector2> BuildPath(World world, Vector2 from, Vector2 to, float radius)
+    {
+        if (!world.IsFree(from, radius) || !world.IsFree(to, radius)) return new();
+        if (!world.FirstWallHit(from, to, radius).HasValue) return new() { from, to };
+        var route = FindRoute(world, from, to, radius);
+        if (route.Count == 0) return route;
+        route.Insert(0, from);
+        route.Add(to);
+        return route;
+    }
+
     private static List<Vector2> FindRoute(World world, Vector2 from, Vector2 to, float radius)
     {
         int cols = (int)(world.Width / Cell), rows = (int)(world.Height / Cell);

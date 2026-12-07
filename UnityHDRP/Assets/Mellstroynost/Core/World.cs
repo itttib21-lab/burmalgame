@@ -250,6 +250,7 @@ public sealed class World
         _fighters.AddRange(_pending); _pending.Clear();
     }
     public Vector2 Navigate(Fighter bot, Fighter target) => _navigator.Direction(this, bot, target);
+    public IReadOnlyList<Vector2> FindPath(Vector2 from, Vector2 to, float radius) => BotNavigator.BuildPath(this, from, to, radius);
     public Vector2 Navigate(Fighter bot, Vector2 target) => _navigator.Direction(this, bot, target);
     public FighterInput BotInput(Fighter bot, Fighter? preferred = null) => _bots.Decide(this, bot, preferred);
 }
