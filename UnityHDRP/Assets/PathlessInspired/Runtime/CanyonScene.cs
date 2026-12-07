@@ -30,7 +30,9 @@ namespace Canyon
             black = Paint(new Color(.12f, .15f, .15f));
             gold = Paint(new Color(.94f, .62f, .22f));
             flame = new Material(emberShader); flame.SetColor("_Tint", new Color(4.5f, 1.15f, .16f, .75f)); materials.Add(flame);
-            Atmosphere(); Landscape(); Structures(); Player();
+            Atmosphere();
+            var match = gameObject.AddComponent<ArenaMatch>();
+            match.scene = this;
         }
         Material Paint(Color color)
         {
@@ -121,6 +123,51 @@ namespace Canyon
             }
             var mesh = new Mesh { name = "Sculpted rock" }; mesh.vertices = verts; mesh.colors = colors; mesh.triangles = triangles; mesh.RecalculateNormals(); mesh.RecalculateBounds(); return mesh;
         }
+        // Build the authored arena at 1 Unity unit = 25 simulation units.
+        // Scenic rocks stay outside the playable rectangle; only authored walls collide in the simulation.
+        public void BuildArena(MellstroynostGame.Game.Maps.ArenaDefinition map)
+        {
+            if (battleRoot) Destroy(battleRoot.gameObject);
+            battleRoot = new GameObject("Battle environment").transform;
+            battleRoot.SetParent(world, false);
+            float w = map.Width * ArenaMatch.Scale, h = map.Height * ArenaMatch.Scale;
+            GameObject floor = Shape("Arena floor", PrimitiveType.Cube, new Vector3(w / 2, -.6f, h / 2), new Vector3(w, 1.2f, h), earth);
+            floor.transform.SetParent(battleRoot, true);
+            foreach (var wall in map.Walls)
+            {
+                var b = wall.Bounds;
+                var wallObject = Shape("Collidable cover", PrimitiveType.Cube,
+                    new Vector3((b.X + b.Width / 2) * ArenaMatch.Scale, 2.1f, (b.Y + b.Height / 2) * ArenaMatch.Scale),
+                    new Vector3(b.Width * ArenaMatch.Scale, 4.2f, b.Height * ArenaMatch.Scale), rock, true);
+                wallObject.transform.SetParent(battleRoot, true);
+            }
+            // Decorative cliffs frame the arena without changing authored routes or collisions.
+            for (int side = 0; side < 4; side++)
+            {
+                float length = side < 2 ? w : h; int count = Mathf.CeilToInt(length / 12f) + 1;
+                for (int i = 0; i < count; i++)
+                {
+                    float along = i * length / Mathf.Max(1, count - 1);
+                    Vector3 p = side == 0 ? new Vector3(along, -1, -10) : side == 1 ? new Vector3(along, -1, h + 10) :
+                        side == 2 ? new Vector3(-10, -1, along) : new Vector3(w + 10, -1, along);
+                    int before = world.childCount;
+                    Rock("Arena cliff", p, new Vector3(8, 19 + (i % 4) * 3, 8), side * 100 + i * 17 + 33, i % 3 == 0 ? darkRock : rock, false);
+                    world.GetChild(before).SetParent(battleRoot, true);
+                }
+            }
+            for (int i = 0; i < map.Hazards.Count; i++)
+            {
+                var hazard = map.Hazards[i];
+                if (hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.EdgeFog) continue;
+                Color hc = hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Heal ? new Color(.28f, .65f, .38f) : new Color(.78f, .42f, .18f);
+                var marker = Shape("Hazard " + hazard.Kind, PrimitiveType.Cylinder, new Vector3(hazard.Center.X * ArenaMatch.Scale, .015f, hazard.Center.Y * ArenaMatch.Scale),
+                    new Vector3(hazard.Radius * ArenaMatch.Scale * 2, .015f, hazard.Radius * ArenaMatch.Scale * 2), Paint(hc));
+                marker.transform.SetParent(battleRoot, true);
+            }
+        }
+        Transform battleRoot;
+        public Material FighterPaint(Color color) { return Paint(color); }
+        public Material TrailMaterial { get { return flame; } }
         void Structures()
         {
             // Exactly one cabin and one perched eagle.
