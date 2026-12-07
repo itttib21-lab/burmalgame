@@ -50,6 +50,24 @@ var heroes = new TeamHeroConfig(); var settings = new TeamBotConfig(); settings.
     }
     Check("bot projectile damages a visible opponent", target.Health < target.MaxHealth);
 }
+{
+    // Exercise a whole local control-point loop with the same fixed-step inputs as the adapter.
+    var w = new World(); var blue = new Arthur("blue", 0, new Vector2(200, 350));
+    var farRed = new Fog("red", 1, new Vector2(1100, 650)); w.Add(blue); w.Add(farRed);
+    blue.AddEffect(EffectKind.SpawnProtection, .5f);
+    var objective = new Vector2(650, 350);
+    var rules = new ControlPoint(new ControlPointConfig { radius = 145, captureSeconds = 3, scoreToWin = 100 });
+    const float dt = 1f / 30f;
+    for (int i = 0; i < 360; i++)
+    {
+        var cmd = TeamBotController.Decide(w, blue, objective, 145, false, heroes, settings);
+        TeamHeroRules.ApplySpawnInput(blue, cmd);
+        w.Update(dt, new Dictionary<int, FighterInput> { [blue.Id] = cmd });
+        int bluePresent = TeamHeroRules.CanContest(blue) && Vector2.DistanceSquared(blue.Position, objective) <= 145 * 145 ? 1 : 0;
+        rules.Step(dt, bluePresent, 0);
+    }
+    Check("bot navigates to and captures objective in a fixed-step match", rules.Owner == 0 && rules.Score(0) > 0);
+}
 try { new TeamBotConfig { supportRetreatRange = 500 }.Validate(); Check("invalid tuning rejected", false); } catch (ArgumentOutOfRangeException) { }
 if (failures > 0) return 1;
 Console.WriteLine("Team bot decisions passed."); return 0;

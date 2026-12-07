@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="../../UnityHDRP/Assets/Mellstroynost/Core/**/*.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamHeroRules.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ControlPoint.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamBotController.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
