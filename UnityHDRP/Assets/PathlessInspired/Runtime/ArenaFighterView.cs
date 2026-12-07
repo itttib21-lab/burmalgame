@@ -9,7 +9,7 @@ namespace Canyon
         Transform torso, head, leftArm, rightArm, leftLeg, rightLeg;
         float step, action, hurt, death;
         AbilitySlot actionSlot;
-        readonly Transform[] spiderLegs = new Transform[6];
+        readonly Transform[] spiderLegs = new Transform[8];
         bool wasAlive = true;
         public Fighter Fighter { get; private set; }
         Material material, skin, dark, light, accent;
@@ -46,11 +46,11 @@ namespace Canyon
             if (fighter.DisplayCharacterId == "herman")
                 Part("Hero shoulder", torso, PrimitiveType.Sphere, new Vector3(.38f, .32f, 0), new Vector3(.27f, .16f, .3f), light);
             if (fighter.DisplayCharacterId == "spider")
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 8; i++)
                 {
-                    var limb = Joint("Spider limb", torso, new Vector3(i < 3 ? -.32f : .32f, -.1f, (i % 3 - 1) * .2f));
+                    var limb = Joint("Spider limb", torso, new Vector3(i < 4 ? -.32f : .32f, -.1f, (i % 4 - 1.5f) * .18f));
                     spiderLegs[i] = limb;
-                    limb.localRotation = Quaternion.Euler(0, 0, i < 3 ? 50 : -50);
+                    limb.localRotation = Quaternion.Euler(0, 0, i < 4 ? 50 : -50);
                     Part("Limb", limb, PrimitiveType.Capsule, new Vector3(0, -.3f, 0), new Vector3(.09f, .36f, .09f));
                 }
         }
@@ -87,7 +87,7 @@ namespace Canyon
             rightArm.localRotation = Quaternion.Euler(stride * 26 - strike * 115, 0, -8 - strike * 25);
             head.localRotation = Quaternion.Euler(-death * 15 - burst * 10, 0, -stride * 4);
             for (int i = 0; i < spiderLegs.Length; i++)
-                if (spiderLegs[i]) spiderLegs[i].localRotation = Quaternion.Euler(Mathf.Sin(step + i * 1.3f) * speed * 20, 0, (i < 3 ? 1 : -1) * (50 + speed * 10 + strike * 15));
+                if (spiderLegs[i]) spiderLegs[i].localRotation = Quaternion.Euler(Mathf.Sin(step + i * 1.3f) * speed * 20, 0, (i < 4 ? 1 : -1) * (50 + speed * 10 + strike * 15));
         }
     }
 }

@@ -14,7 +14,6 @@ foreach (var spawn in map.Spawns)
     Check("D moves screen-right", Vector2.Dot(UnityThirdPersonInput.Movement(rig, 1, 0), unityRight) > .99f);
     Check("A moves screen-left", Vector2.Dot(UnityThirdPersonInput.Movement(rig, -1, 0), unityRight) < -.99f);
     Check("W moves forwards", Vector2.Dot(UnityThirdPersonInput.Movement(rig, 0, 1), forward) > .99f);
-    float yaw = rig.Yaw;
     UnityThirdPersonInput.Look(rig, .2f, 0);
     Check("mouse right turns toward Unity screen-right", Vector2.Dot(rig.Forward - forward, unityRight) > 0);
     float pitch = rig.Pitch;
