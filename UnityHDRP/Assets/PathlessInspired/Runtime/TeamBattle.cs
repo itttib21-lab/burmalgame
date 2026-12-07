@@ -134,7 +134,7 @@ namespace Canyon
             string state = point.Contested ? "ТОЧКА ОСПАРИВАЕТСЯ" : point.CapturingTeam >= 0 ? "ЗАХВАТ " + (point.Progress * 100).ToString("0") + "%" : point.Owner < 0 ? "ТОЧКА НЕЙТРАЛЬНА" : point.Owner == 0 ? "ТОЧКА: СИНИЕ" : "ТОЧКА: КРАСНЫЕ";
             GUI.Label(new Rect(Screen.width / 2f - 170, 49, 340, 30), state, text);
             var human = roster.First(s => s.Human);
-            GUI.Label(new Rect(25, 110, 380, 28), "Q: " + human.Ultimate.Charge.ToString("0") + "%" + (human.Ultimate.Ready ? " ГОТОВО" : " ЗАРЯД"), text);
+            GUI.Label(new Rect(25, 110, 380, 28), "Q: " + human.Ultimate.Charge.ToString("0") + "%" + (human.Ultimate.Ready ? (player.Cooldown(AbilitySlot.Ultimate) > 0 ? " ОТКАТ" : " ГОТОВО") : " ЗАРЯД"), text);
             for (int i = 0; i < killFeed.Count; i++) GUI.Label(new Rect(Screen.width - 300, 152 + i * 24, 280, 25), killFeed[i], text);
             if (!player.IsAlive)
             {

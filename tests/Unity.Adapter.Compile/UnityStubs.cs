@@ -39,7 +39,7 @@ namespace UnityEngine
  public static class Input { public static bool GetKeyDown(KeyCode k)=>false; public static bool GetKey(KeyCode k)=>false; public static bool GetMouseButton(int i)=>false; public static bool GetMouseButtonDown(int i)=>false; public static float GetAxisRaw(string s)=>0; }
  public class Font:Object { }
  public static class Resources { public static T Load<T>(string s) where T:class => null; }
- public struct Rect { public Rect(float a,float b,float c,float d){} }
+ public struct Rect { public float x,y,width,height; public Rect(float a,float b,float c,float d){x=a;y=b;width=c;height=d;} }
  public static class Screen { public static int width,height; }
  public class GUIStyleState { public Color textColor; }
  public enum FontStyle { Normal, Bold }

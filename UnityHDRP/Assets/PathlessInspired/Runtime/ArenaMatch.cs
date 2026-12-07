@@ -231,10 +231,14 @@ namespace Canyon
                 button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 17 };
             }
             if (!inMatch) { DrawLobby(); return; }
-            GUI.Box(new Rect(12, 12, 380, teamMode ? 130 : 110), "");
+            GUI.Box(new Rect(12, 12, 380, teamMode ? 156 : 130), "");
             GUI.Label(new Rect(25, 22, 355, 25), player.Name + "  HP: " + Mathf.CeilToInt(player.Health) + "/" + Mathf.CeilToInt(player.MaxHealth), text);
             GUI.Label(new Rect(25, 51, 355, 24), "ПКМ: " + player.Cooldown(AbilitySlot.Secondary).ToString("0.0") + "   E: " + player.Cooldown(AbilitySlot.Ability).ToString("0.0") + (teamMode ? "   Q откат: " : "   Q: ") + player.Cooldown(AbilitySlot.Ultimate).ToString("0.0"), text);
             GUI.Label(new Rect(25, 80, 355, 24), "WASD · мышь · ЛКМ · ПКМ · E · Q · T", text);
+            float healthRatio = player.MaxHealth > 0 ? Mathf.Clamp01(player.Health / player.MaxHealth) : 0;
+            float healthY = teamMode ? 144 : 116;
+            DrawBar(new Rect(25, healthY, 345, 10), healthRatio, new Color(.25f, .86f, .65f));
+            DrawAbilityCards();
             DrawMinimap();
             if (teamMode) DrawTeamHud();
             if (player.HasEffect(EffectKind.Blind))
@@ -250,6 +254,38 @@ namespace Canyon
                 GUI.Label(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 70, 250, 35), (teamMode ? point.Winner == 0 : player.IsAlive) ? "Победа!" : "Поражение", title);
                 if (GUI.Button(new Rect(Screen.width / 2f - 140, Screen.height / 2f - 15, 280, 40), "Реванш", button)) Begin();
                 if (GUI.Button(new Rect(Screen.width / 2f - 140, Screen.height / 2f + 32, 280, 40), "В меню", button)) CleanMatch();
+            }
+        }
+        static void DrawBar(Rect rect, float ratio, Color color)
+        {
+            Color old = GUI.color;
+            GUI.color = new Color(.06f, .10f, .14f, .9f); GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = color; GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(ratio), rect.height), Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+        void DrawAbilityCards()
+        {
+            AbilitySlot[] slots = { AbilitySlot.Secondary, AbilitySlot.Ability, AbilitySlot.Ultimate };
+            string[] keys = { "ПКМ", "E", "Q" };
+            float left = Screen.width / 2f - 180;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                float x = left + i * 125, y = Screen.height - 88;
+                GUI.Box(new Rect(x, y, 110, 70), "");
+                float cooldown = player.Cooldown(slots[i]);
+                string label = keys[i] + (cooldown > 0 ? "  " + cooldown.ToString("0.0") : "  ✓");
+                if (teamMode && slots[i] == AbilitySlot.Ultimate)
+                {
+                    var charge = roster.First(s => s.Human).Ultimate;
+                    label = "Q  " + charge.Charge.ToString("0") + "%";
+                    DrawBar(new Rect(x + 8, y + 50, 94, 8), charge.Charge / UltimateMeter.Maximum, new Color(1f, .75f, .20f));
+                }
+                else
+                {
+                    float maximum = player.CooldownMaximum(slots[i]);
+                    DrawBar(new Rect(x + 8, y + 50, 94, 8), maximum > 0 ? 1 - cooldown / maximum : 1, new Color(.25f, .78f, .95f));
+                }
+                GUI.Label(new Rect(x + 10, y + 12, 95, 26), label, text);
             }
         }
         void DrawMinimap()
