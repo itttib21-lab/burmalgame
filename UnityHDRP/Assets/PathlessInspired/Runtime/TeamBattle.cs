@@ -23,7 +23,8 @@ namespace Canyon
         AssistTracker assists;
         float nextAssistPrune;
         readonly List<TeamSlot> roster = new List<TeamSlot>();
-        readonly List<string> killFeed = new List<string>();
+        readonly List<KillNotice> killFeed = new List<KillNotice>();
+        sealed class KillNotice { public string Text; public float ExpiresAt; }
         sealed class TeamSlot
         {
             public string Character, Name;
@@ -133,6 +134,7 @@ namespace Canyon
         void StepTeamBattle(float dt)
         {
             if (world.Time >= nextAssistPrune) { assists.Prune(world.Time); nextAssistPrune = world.Time + 1f; }
+            killFeed.RemoveAll(item => item.ExpiresAt <= world.Time);
             foreach (var slot in roster)
             {
                 if (slot.Fighter.IsAlive) { slot.Ultimate.Add(teamHeroSettings.ultimatePassivePerSecond * dt); continue; }
@@ -184,7 +186,7 @@ namespace Canyon
                 }
             }
             else assists.Discard(victim.Id);
-            killFeed.Insert(0, e.Killer + " → " + e.Victim + (credited.Length > 0 ? "  +" + credited.Length : ""));
+            killFeed.Insert(0, new KillNotice { Text = e.Killer + " → " + e.Victim + (credited.Length > 0 ? "  +" + credited.Length : ""), ExpiresAt = world.Time + 6f });
             if (killFeed.Count > 4) killFeed.RemoveAt(killFeed.Count - 1);
         }
         void DrawTeamHud()
@@ -204,9 +206,10 @@ namespace Canyon
                 GUI.Label(new Rect(Screen.width / 2f - 170, 49, 340, 30), state, text);
             }
             DrawAllyStatus();
+            DrawSpawnProtection();
             var human = roster.First(s => s.Human);
             GUI.Label(new Rect(25, 110, 380, 28), "Q: " + human.Ultimate.Charge.ToString("0") + "%" + (human.Ultimate.Ready ? (player.Cooldown(AbilitySlot.Ultimate) > 0 ? " ОТКАТ" : " ГОТОВО") : " ЗАРЯД"), text);
-            for (int i = 0; i < killFeed.Count; i++) GUI.Label(new Rect(Screen.width - 300, 152 + i * 24, 280, 25), killFeed[i], text);
+            for (int i = 0; i < killFeed.Count; i++) GUI.Label(new Rect(Screen.width - 300, 152 + i * 24, 280, 25), killFeed[i].Text, text);
             if (player.HasEffect(EffectKind.SpawnProtection))
                 GUI.Label(new Rect(Screen.width / 2f - 150, Screen.height / 2f + 30, 330, 30), "ЗАЩИТА: атака или способность снимет её", text);
             if (!player.IsAlive)
@@ -238,6 +241,17 @@ namespace Canyon
                 GUI.Label(new Rect(x - 20, y - 25, 160, 24), f.Name, text);
                 DrawBar(new Rect(x, y, 96, 7), f.Health / f.MaxHealth, new Color(.25f, .86f, .65f));
                 if (f.Shield > 0) DrawBar(new Rect(x, y + 9, 96, 5), f.Shield / Math.Max(1, teamHeroSettings.tankShield), new Color(.25f, .72f, 1f));
+            }
+        }
+        void DrawSpawnProtection()
+        {
+            foreach (var slot in roster)
+            {
+                Fighter f = slot.Fighter;
+                if (f == player || !f.IsAlive || !f.HasEffect(EffectKind.SpawnProtection) || !world.HasLineOfSight(player.Position, f.Position)) continue;
+                var projected = battleCamera.WorldToScreenPoint(new Vector3(f.Position.X * Scale, 3.0f, f.Position.Y * Scale));
+                if (projected.z <= 0 || projected.x < 0 || projected.x > Screen.width || projected.y < 0 || projected.y > Screen.height) continue;
+                GUI.Label(new Rect(projected.x - 45, Screen.height - projected.y - 20, 150, 24), "ЗАЩИТА", text);
             }
         }
         void ClearTeamBattle()
