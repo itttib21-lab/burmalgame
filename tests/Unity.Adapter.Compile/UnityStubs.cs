@@ -11,9 +11,9 @@ namespace UnityEngine
  public class Transform:Object { public GameObject gameObject; public Vector3 position,localPosition,localScale; public Quaternion rotation,localRotation; public Transform parent; public int childCount; public void SetParent(Transform t,bool w){} public Transform GetChild(int i)=>null; public void Rotate(float x,float y,float z){} public void LookAt(Vector3 v){} }
  public struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;} public static Vector3 zero=>new Vector3(); public static Vector3 one=>new Vector3(1,1,1); public static Vector3 up=>new Vector3(0,1,0); public static Vector3 operator +(Vector3 a,Vector3 b)=>a; public static Vector3 operator *(Vector3 a,float b)=>a; }
  public struct Quaternion { public static Quaternion identity=>new Quaternion(); public static Quaternion Euler(float x,float y,float z)=>new Quaternion(); public static Quaternion LookRotation(Vector3 v)=>new Quaternion(); public static Quaternion LookRotation(Vector3 v,Vector3 u)=>new Quaternion(); public static Quaternion Slerp(Quaternion a,Quaternion b,float t)=>a; }
- public struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a=1){this.r=r;this.g=g;this.b=b;this.a=a;} public static Color white=>new Color(); }
+ public struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a=1){this.r=r;this.g=g;this.b=b;this.a=a;} public static Color white=>new Color(); public static Color Lerp(Color a,Color b,float t)=>a; }
  public static class Mathf { public const float PI=(float)Math.PI; public static float Sin(float f)=>0; public static float Cos(float f)=>0; public static float Exp(float f)=>0; public static float Abs(float f)=>0; public static float Min(float a,float b)=>0; public static float Max(float a,float b)=>0; public static int Max(int a,int b)=>0; public static int Min(int a,int b)=>0; public static float Clamp(float v,float a,float b)=>0; public static float Clamp01(float v)=>0; public static float Lerp(float a,float b,float t)=>0; public static float MoveTowards(float a,float b,float d)=>0; public static int CeilToInt(float v)=>0; }
- public static class Time { public static float deltaTime,time; }
+ public static class Time { public static float deltaTime,time,unscaledTime; }
  public static class Application { public static int targetFrameRate; }
  public static class Debug { public static void LogError(string s){} }
  public enum PrimitiveType { Cube, Sphere, Capsule, Cylinder }
@@ -28,6 +28,8 @@ namespace UnityEngine
  public class CharacterController:Collider { public float height,radius; public Vector3 center; }
  public class Camera:Behaviour { public float fieldOfView,nearClipPlane,farClipPlane; }
  public class AudioListener:Behaviour { }
+ public class AudioClip:Object { public static AudioClip Create(string n,int samples,int channels,int rate,bool stream)=>new AudioClip(); public bool SetData(float[] data,int offset)=>true; }
+ public class AudioSource:Behaviour { public bool playOnAwake; public float spatialBlend,volume; public void PlayOneShot(AudioClip clip){} }
  public enum LightType { Directional }
  public class Light:Behaviour { public LightType type; public Color color; public float intensity; }
  public static class RenderSettings { public static Light sun; }

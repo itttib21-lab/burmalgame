@@ -31,6 +31,7 @@ namespace Canyon
         Material skinMaterial, darkMaterial, lightMaterial, accentMaterial;
         int botCount = 5;
         Material projectileMaterial, pulseMaterial;
+        ArenaAudio audioFeedback;
         Font font;
         GUIStyle text, title, button;
         string[] characterIds = { "arthur", "herman", "fog", "mytya", "spider" };
@@ -42,6 +43,7 @@ namespace Canyon
         const float Tick = 1f / 60f;
         void Start()
         {
+            audioFeedback = gameObject.AddComponent<ArenaAudio>();
             font = Resources.Load<Font>("Fonts/DejaVuSans"); Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             bodyMaterials = new[] {
                 scene.FighterPaint(new Color(.62f, .26f, .18f)), scene.FighterPaint(new Color(.27f, .37f, .57f)),
@@ -54,7 +56,7 @@ namespace Canyon
             var preview = maps.Get("bird"); scene.BuildArena(preview);
             var camObject = new GameObject("Menu preview camera"); menuCamera = camObject.AddComponent<Camera>();
             menuCamera.fieldOfView = 58; menuCamera.farClipPlane = 400; camObject.AddComponent<HDAdditionalCameraData>();
-            menuCamera.transform.position = new Vector3(preview.Width * Scale * .5f, 2.0f, 3);
+            menuCamera.transform.position = new Vector3(preview.Width * Scale * .5f, 1.45f, 6);
             menuCamera.transform.LookAt(new Vector3(preview.Width * Scale * .5f, 1.05f, 9));
             previewPodium = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             previewPodium.name = "Lobby platform"; previewPodium.transform.position = new Vector3(preview.Width * Scale * .5f, .03f, 9);
@@ -65,7 +67,7 @@ namespace Canyon
         }
         void Begin()
         {
-            CleanMatch();
+            CleanMatch(false);
             arena = maps.All.ElementAt(selectedMap); scene.BuildArena(arena);
             world = new World(arena); rig = new ThirdPersonRig();
             string name = string.IsNullOrWhiteSpace(nickname) ? "Игрок" : nickname.Trim();
@@ -110,13 +112,13 @@ namespace Canyon
                 {
                     float previous; lastPrimary.TryGetValue(f.Id, out previous);
                     float current = f.Cooldown(AbilitySlot.Primary);
-                    if (current > previous + Tick && views.TryGetValue(f.Id, out var view)) view.Attack();
+                    if (current > previous + Tick && views.TryGetValue(f.Id, out var view)) { view.Attack(); if (f == player) audioFeedback.Attack(); }
                     lastPrimary[f.Id] = current;
                 }
                 if (!player.IsAlive || world.Fighters.Count(f => f.OwnerId == 0 && f.IsAlive) <= 1)
                 { ended = true; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; break; }
             }
-            SyncFighters(); SyncEffects();
+            SyncFighters(); SyncEffects(); scene.UpdateHazards(world.MapRuntime, world.Time);
         }
         void LateUpdate() { if (inMatch && player != null && battleCamera != null) UpdateCamera(); }
         void UpdateCamera()
@@ -126,8 +128,8 @@ namespace Canyon
             battleCamera.transform.position = new Vector3(p.X * Scale, p.Y * Scale, p.Z * Scale);
             battleCamera.transform.rotation = Quaternion.LookRotation(new Vector3(d.X, d.Y, d.Z), Vector3.up);
         }
-        void OnDamage(DamageEvent e) { if (views.TryGetValue(e.FighterId, out var view)) view.Hit(); }
-        void OnAbility(AbilityEvent e) { if (views.TryGetValue(e.FighterId, out var view)) view.Attack(e.Slot); }
+        void OnDamage(DamageEvent e) { if (views.TryGetValue(e.FighterId, out var view)) view.Hit(); if (e.FighterId == player.Id) audioFeedback.Hit(); }
+        void OnAbility(AbilityEvent e) { if (views.TryGetValue(e.FighterId, out var view)) view.Attack(e.Slot); if (e.FighterId == player.Id) audioFeedback.Ability(); }
         void SyncFighters()
         {
             var active = new HashSet<int>();
@@ -176,7 +178,7 @@ namespace Canyon
                 float width = pulse.Radius * Scale * 2; pulses[i].transform.localScale = new Vector3(width, .025f, width);
             }
         }
-        void CleanMatch()
+        void CleanMatch(bool buildPreview = true)
         {
             bool wasPlaying = inMatch;
             inMatch = false; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
@@ -184,7 +186,7 @@ namespace Canyon
             foreach (var p in projectiles.Values) if (p) Destroy(p); projectiles.Clear();
             foreach (var p in pulses) if (p) Destroy(p); pulses.Clear();
             if (battleCamera) Destroy(battleCamera.gameObject); world = null; player = null;
-            if (wasPlaying && scene != null) scene.BuildArena(maps.Get("bird"));
+            if (wasPlaying && buildPreview && scene != null) scene.BuildArena(maps.Get("bird"));
             if (menuCamera) menuCamera.gameObject.SetActive(true);
             if (previewObject) previewObject.SetActive(true);
             if (previewPodium) previewPodium.SetActive(true);
@@ -217,6 +219,13 @@ namespace Canyon
             GUI.Label(new Rect(25, 22, 355, 25), player.Name + "  HP: " + Mathf.CeilToInt(player.Health) + "/" + Mathf.CeilToInt(player.MaxHealth), text);
             GUI.Label(new Rect(25, 51, 355, 24), "ПКМ: " + player.Cooldown(AbilitySlot.Secondary).ToString("0.0") + "   E: " + player.Cooldown(AbilitySlot.Ability).ToString("0.0") + "   Q: " + player.Cooldown(AbilitySlot.Ultimate).ToString("0.0"), text);
             GUI.Label(new Rect(25, 80, 355, 24), "WASD · мышь · ЛКМ · ПКМ · E · Q · T", text);
+            DrawMinimap();
+            if (player.HasEffect(EffectKind.Blind))
+            {
+                Color prior = GUI.color; GUI.color = new Color(0, 0, 0, .65f);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = prior;
+                GUI.Label(new Rect(Screen.width / 2f - 115, 120, 270, 35), "Обзор ограничен", text);
+            }
             GUI.Label(new Rect(Screen.width / 2f - 6, Screen.height / 2f - 13, 20, 25), "+", title);
             if (ended)
             {
@@ -226,6 +235,26 @@ namespace Canyon
                 if (GUI.Button(new Rect(Screen.width / 2f - 140, Screen.height / 2f + 32, 280, 40), "В меню", button)) CleanMatch();
             }
         }
-        void OnDestroy() { CleanMatch(); if (menuCamera) Destroy(menuCamera.gameObject); if (previewObject) Destroy(previewObject); if (previewPodium) Destroy(previewPodium); }
+        void DrawMinimap()
+        {
+            float width = 180, height = 120, x = Screen.width - width - 20, y = 20;
+            Color old = GUI.color;
+            GUI.color = new Color(.03f, .08f, .12f, .8f); GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture);
+            GUI.color = new Color(.52f, .58f, .61f, 1);
+            foreach (var wall in arena.Walls)
+            {
+                var b = wall.Bounds;
+                GUI.DrawTexture(new Rect(x + b.X / arena.Width * width, y + b.Y / arena.Height * height,
+                    b.Width / arena.Width * width, b.Height / arena.Height * height), Texture2D.whiteTexture);
+            }
+            foreach (var f in world.Fighters)
+            {
+                if (!f.IsAlive) continue;
+                GUI.color = f == player ? new Color(.25f, .85f, 1, 1) : new Color(1, .35f, .20f, 1);
+                GUI.DrawTexture(new Rect(x + f.Position.X / arena.Width * width - 3, y + f.Position.Y / arena.Height * height - 3, 6, 6), Texture2D.whiteTexture);
+            }
+            GUI.color = old;
+        }
+        void OnDestroy() { CleanMatch(false); if (menuCamera) Destroy(menuCamera.gameObject); if (previewObject) Destroy(previewObject); if (previewPodium) Destroy(previewPodium); }
     }
 }

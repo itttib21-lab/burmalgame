@@ -13,6 +13,9 @@ namespace Canyon
         Material rock, earth, darkRock, wood, foliage, autumn, snow, white, black, gold, flame;
         Transform world;
         readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
+        readonly System.Collections.Generic.Dictionary<Color, Material> paintCache = new System.Collections.Generic.Dictionary<Color, Material>();
+        readonly System.Collections.Generic.List<Mesh> landscapeMeshes = new System.Collections.Generic.List<Mesh>();
+        GameObject[] hazardMarkers;
 
         void Start()
         {
@@ -36,7 +39,8 @@ namespace Canyon
         }
         Material Paint(Color color)
         {
-            var m = new Material(paintedShader); m.SetColor("_BaseColor", color); materials.Add(m); return m;
+            if (paintCache.TryGetValue(color, out var cached)) return cached;
+            var m = new Material(paintedShader); m.SetColor("_BaseColor", color); materials.Add(m); paintCache[color] = m; return m;
         }
         void Atmosphere()
         {
@@ -90,7 +94,7 @@ namespace Canyon
         void Rock(string name, Vector3 pos, Vector3 size, int seed, Material mat, bool solid)
         {
             var obj = new GameObject(name); obj.transform.SetParent(world, false); obj.transform.localPosition = pos;
-            var mesh = RockMesh(size, seed); obj.AddComponent<MeshFilter>().sharedMesh = mesh; obj.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            var mesh = RockMesh(size, seed); landscapeMeshes.Add(mesh); obj.AddComponent<MeshFilter>().sharedMesh = mesh; obj.AddComponent<MeshRenderer>().sharedMaterial = mat;
             if (solid) obj.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
         static Mesh RockMesh(Vector3 size, int seed)
@@ -128,10 +132,15 @@ namespace Canyon
         public void BuildArena(MellstroynostGame.Game.Maps.ArenaDefinition map)
         {
             if (battleRoot) Destroy(battleRoot.gameObject);
+            foreach (var mesh in landscapeMeshes) if (mesh) Destroy(mesh);
+            landscapeMeshes.Clear();
+            hazardMarkers = new GameObject[map.Hazards.Count];
             battleRoot = new GameObject("Battle environment").transform;
             battleRoot.SetParent(world, false);
             float w = map.Width * ArenaMatch.Scale, h = map.Height * ArenaMatch.Scale;
-            GameObject floor = Shape("Arena floor", PrimitiveType.Cube, new Vector3(w / 2, -.6f, h / 2), new Vector3(w, 1.2f, h), earth);
+            var ground = map.Palette.Ground;
+            var groundColor = Color.Lerp(new Color(ground.R / 255f, ground.G / 255f, ground.B / 255f), new Color(.72f, .62f, .43f), .5f);
+            GameObject floor = Shape("Arena floor", PrimitiveType.Cube, new Vector3(w / 2, -.6f, h / 2), new Vector3(w, 1.2f, h), Paint(groundColor));
             floor.transform.SetParent(battleRoot, true);
             foreach (var wall in map.Walls)
             {
@@ -163,6 +172,27 @@ namespace Canyon
                 var marker = Shape("Hazard " + hazard.Kind, PrimitiveType.Cylinder, new Vector3(hazard.Center.X * ArenaMatch.Scale, .015f, hazard.Center.Y * ArenaMatch.Scale),
                     new Vector3(hazard.Radius * ArenaMatch.Scale * 2, .015f, hazard.Radius * ArenaMatch.Scale * 2), Paint(hc));
                 marker.transform.SetParent(battleRoot, true);
+                hazardMarkers[i] = marker;
+            }
+        }
+        public void UpdateHazards(MellstroynostGame.Game.Maps.ArenaRuntime runtime, float time)
+        {
+            if (runtime == null || hazardMarkers == null) return;
+            for (int i = 0; i < hazardMarkers.Length; i++)
+            {
+                var marker = hazardMarkers[i]; if (!marker) continue;
+                var hazard = runtime.Definition.Hazards[i];
+                bool pickup = hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Money || hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Heal;
+                marker.SetActive(!pickup || runtime.IsPickupAvailable(i, time));
+                if (!pickup)
+                {
+                    bool active = MellstroynostGame.Game.Maps.ArenaRuntime.IsActive(hazard, time);
+                    bool warning = MellstroynostGame.Game.Maps.ArenaRuntime.IsWarning(hazard, time);
+                    bool beneficial = hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Neon || hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Dance || hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Asphalt || hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.HighGround;
+                    bool slippery = hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Soap || hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Ice || hazard.Kind == MellstroynostGame.Game.Maps.HazardKind.Web;
+                    Color on = beneficial ? new Color(.25f, .65f, .8f) : slippery ? new Color(.58f, .75f, .8f) : new Color(.82f, .35f, .12f);
+                    marker.GetComponent<Renderer>().sharedMaterial = Paint(warning ? new Color(.95f, .7f, .2f) : active ? on : new Color(.36f, .36f, .35f));
+                }
             }
         }
         Transform battleRoot;
@@ -217,6 +247,7 @@ namespace Canyon
         void OnDestroy()
         {
             foreach (var m in materials) if (m) Destroy(m);
+            foreach (var mesh in landscapeMeshes) if (mesh) Destroy(mesh);
         }
     }
 }

@@ -66,6 +66,8 @@ namespace Canyon
                 if (LobbyButton(new Rect(1225, 378, 80, 46), "<", Color.white)) ChangeCharacter((selectedCharacter + characterIds.Length - 1) % characterIds.Length);
                 if (LobbyButton(new Rect(1435, 378, 80, 46), ">", Color.white)) ChangeCharacter((selectedCharacter + 1) % characterIds.Length);
             }
+            if (LobbyButton(new Rect(1270, 805, 275, 62), audioFeedback.SoundEnabled ? "ЗВУК: ВКЛ" : "ЗВУК: ВЫКЛ", new Color(.72f, .80f, .84f)))
+                audioFeedback.SoundEnabled = !audioFeedback.SoundEnabled;
             for (int i = 0; i < characterNames.Length; i++)
             {
                 Color tint = i == selectedCharacter ? new Color(.22f, .82f, .96f) : new Color(.72f, .80f, .84f);

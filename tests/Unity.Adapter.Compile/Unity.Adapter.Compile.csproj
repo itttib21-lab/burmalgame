@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="../../UnityHDRP/Assets/Mellstroynost/Core/**/*.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaMatch.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaAudio.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaLobbyUI.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaFighterView.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/CanyonScene.cs" />
