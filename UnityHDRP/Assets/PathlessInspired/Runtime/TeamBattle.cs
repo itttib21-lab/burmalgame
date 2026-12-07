@@ -12,6 +12,7 @@ namespace Canyon
         // Copied from the scene bootstrap. Combatant stats still belong to the legacy core.
         public ControlPointConfig controlPointSettings = new ControlPointConfig();
         public TeamHeroConfig teamHeroSettings = new TeamHeroConfig();
+        public TeamBotConfig teamBotSettings = new TeamBotConfig();
         public PayloadConfig payloadSettings = new PayloadConfig();
         bool teamMode = true, payloadMode;
         ControlPoint point;
@@ -38,6 +39,7 @@ namespace Canyon
         void StartTeamBattle(string name)
         {
             teamHeroSettings.Validate();
+            teamBotSettings.Validate();
             controlPointSettings.Validate();
             assists = new AssistTracker(teamHeroSettings.assistWindowSeconds);
             nextAssistPrune = 0;
@@ -96,16 +98,9 @@ namespace Canyon
         }
         FighterInput TeamBotInput(Fighter bot)
         {
-            var action = world.BotInput(bot);
-            var closest = world.EnemiesOf(bot).OrderBy(e => NVector2.DistanceSquared(e.Position, bot.Position)).FirstOrDefault();
-            bool abilityRequested = bot.CharacterId == "mytya"
-                ? TeamHeroRules.SupportShouldUseAbility(world, bot, teamHeroSettings) : action.Ability;
-            // Fight nearby opponents, otherwise travel toward the objective using the wall-aware navigator.
-            if (closest != null && NVector2.DistanceSquared(closest.Position, bot.Position) < 300 * 300 && world.HasLineOfSight(bot.Position, closest.Position))
-                return new FighterInput(action.Move, action.Aim, action.Primary, action.Secondary, abilityRequested, action.Ultimate);
-            var move = NVector2.DistanceSquared(bot.Position, pointPosition) > ObjectiveRadius * ObjectiveRadius * .36f
-                ? world.Navigate(bot, pointPosition) : NVector2.Zero;
-            return new FighterInput(move, action.Aim, action.Primary, action.Secondary, abilityRequested, action.Ultimate);
+            var slot = SlotFor(bot);
+            return TeamBotController.Decide(world, bot, pointPosition, ObjectiveRadius,
+                slot != null && slot.Ultimate.Ready, teamHeroSettings, teamBotSettings);
         }
         TeamSlot SlotFor(Fighter f) => roster.FirstOrDefault(s => s.Fighter == f);
         FighterInput GateUltimate(Fighter fighter, FighterInput input)

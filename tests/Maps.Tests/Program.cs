@@ -156,6 +156,15 @@ ArenaDefinition WallMap() => new ArenaBuilder("test", "Тест", ArenaSeason.Ye
     rig.Look(new Vector2(float.NaN, 1));
     Check("nonfinite mouse delta ignored", float.IsFinite(rig.Yaw) && float.IsFinite(rig.Pitch));
 }
+{
+    var laneMap = new ArenaBuilder("target-change", "target-change", ArenaSeason.Year2025, palette, "", 1000, 700)
+        .Wall(.60f, .20f, .04f, .60f).Spawn(.525f, .5357143f).Build();
+    var world = new World(laneMap);
+    var bot = new MellstroynostGame.Game.Characters.Arthur("route", 0, new Vector2(525, 375)); world.Add(bot);
+    Vector2 upper = world.Navigate(bot, new Vector2(700, 70));
+    Vector2 lower = world.Navigate(bot, new Vector2(700, 630));
+    Check("navigation reroutes immediately when objective changes", upper.Y < -.9f && lower.Y > .9f);
+}
 if (failures != 0) return 1;
 Console.WriteLine("All map tests passed.");
 return 0;

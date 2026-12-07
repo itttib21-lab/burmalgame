@@ -12,7 +12,7 @@ namespace MellstroynostGame.Game.Maps
 internal sealed class BotNavigator
 {
     private const float Cell = 50;
-    private readonly Dictionary<int, (float NextSearch, float Radius, List<Vector2> Route)> _cache = new();
+    private readonly Dictionary<int, (float NextSearch, float Radius, Vector2 Goal, List<Vector2> Route)> _cache = new();
     private static readonly (int X, int Y)[] Steps = new (int X, int Y)[] { (1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1) };
 
     public Vector2 Direction(World world, Fighter bot, Fighter target)
@@ -23,9 +23,9 @@ internal sealed class BotNavigator
         Vector2 direct = target - bot.Position;
         if (!world.FirstWallHit(bot.Position, target, bot.Radius).HasValue)
         { _cache.Remove(bot.Id); return Math2D.NormalizeOrZero(direct); }
-        if (!_cache.TryGetValue(bot.Id, out var cache) || world.Time >= cache.NextSearch || Math.Abs(cache.Radius - bot.Radius) > 1)
+        if (!_cache.TryGetValue(bot.Id, out var cache) || world.Time >= cache.NextSearch || Math.Abs(cache.Radius - bot.Radius) > 1 || Vector2.DistanceSquared(cache.Goal, target) > 80 * 80)
         {
-            cache = (world.Time + .6f, bot.Radius, FindRoute(world, bot.Position, target, bot.Radius));
+            cache = (world.Time + .6f, bot.Radius, target, FindRoute(world, bot.Position, target, bot.Radius));
             _cache[bot.Id] = cache;
         }
         while (cache.Route.Count > 0 && Vector2.DistanceSquared(cache.Route[0], bot.Position) < 18 * 18) cache.Route.RemoveAt(0);

@@ -6,6 +6,7 @@
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ControlPoint.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamBattle.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamHeroRules.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamBotController.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/Payload.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaAudio.cs" />
     <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaLobbyUI.cs" />
