@@ -150,7 +150,9 @@ ArenaDefinition WallMap() => new ArenaBuilder("test", "Тест", ArenaSeason.Ye
     Check("reticle stays in front near wall", Vector2.Dot(rig.Aim(obstructed) - player, rig.Forward) >= 40);
     Check("camera collision does not alter requested pitch", Math.Abs(rig.Pitch - requestedPitch) < .0001f);
     rig.UpdatePosition(player, open);
-    Check("view recovers when wall no longer obstructs camera", rig.Direction.Y < obstructedDirectionY && Math.Abs(rig.Pitch - requestedPitch) < .0001f);
+    Check("view adjusts as camera backs away from wall", rig.Direction.Y > obstructedDirectionY && Math.Abs(rig.Pitch - requestedPitch) < .0001f);
+    rig.UpdatePosition(player, obstructed);
+    Check("previous requested pitch is restored near wall", Math.Abs(rig.Direction.Y - obstructedDirectionY) < .0001f && Math.Abs(rig.Pitch - requestedPitch) < .0001f);
     rig.Look(new Vector2(float.NaN, 1));
     Check("nonfinite mouse delta ignored", float.IsFinite(rig.Yaw) && float.IsFinite(rig.Pitch));
 }
