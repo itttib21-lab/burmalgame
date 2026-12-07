@@ -13,11 +13,13 @@ namespace Canyon
     {
         public float escortRadius = 150f;
         public float movementSpeed = 36f;
-        public float roundSeconds = 240f;
+        public float roundSeconds = 180f;
+        public float checkpointBonusSeconds = 30f;
         public float cartRadius = 25f;
         public void Validate()
         {
-            if (!Positive(escortRadius) || !Positive(movementSpeed) || !Positive(roundSeconds) || !Positive(cartRadius))
+            if (!Positive(escortRadius) || !Positive(movementSpeed) || !Positive(roundSeconds) || !Positive(cartRadius) ||
+                float.IsNaN(checkpointBonusSeconds) || float.IsInfinity(checkpointBonusSeconds) || checkpointBonusSeconds < 0)
                 throw new ArgumentOutOfRangeException("Payload settings must be finite and positive.");
         }
         static bool Positive(float x) => x > 0 && !float.IsNaN(x) && !float.IsInfinity(x);
@@ -53,6 +55,8 @@ namespace Canyon
         public bool Contested { get; private set; }
         public bool Moving { get; private set; }
         public bool Overtime { get; private set; }
+        public int Checkpoints { get; private set; }
+        public const int TotalCheckpoints = 2;
         public int Winner { get; private set; } = -1;
         public Payload(PayloadConfig config, IReadOnlyList<Vector2> path)
         {
@@ -75,8 +79,17 @@ namespace Canyon
             TimeRemaining = Math.Max(0, TimeRemaining - dt);
             Contested = attackers > 0 && defenders > 0;
             Moving = attackers > 0 && defenders == 0;
-            if (Moving) Advance(config.movementSpeed * dt);
-            if (Winner == 0) return;
+            if (Moving)
+            {
+                Advance(config.movementSpeed * dt);
+                // Checkpoints at one and two thirds, awarded once even if one step crosses both.
+                while (Checkpoints < TotalCheckpoints && Progress >= (Checkpoints + 1f) / (TotalCheckpoints + 1f))
+                {
+                    Checkpoints++;
+                    TimeRemaining += config.checkpointBonusSeconds;
+                }
+            }
+            if (Winner == 0) { Overtime = false; return; }
             Overtime = TimeRemaining <= 0 && attackers > 0;
             if (TimeRemaining <= 0 && !Overtime) { Winner = 1; Moving = false; }
         }

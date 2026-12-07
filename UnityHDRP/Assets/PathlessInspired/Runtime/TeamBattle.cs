@@ -172,7 +172,7 @@ namespace Canyon
             {
                 string time = payload.Overtime ? "ДОП. ВРЕМЯ" : "ВРЕМЯ " + TimeSpan.FromSeconds(payload.TimeRemaining).ToString(@"mm\:ss");
                 GUI.Label(new Rect(Screen.width / 2f - 172, 18, 350, 28), "ГРУЗ " + (payload.Progress * 100).ToString("0") + "%  ·  " + time, text);
-                string state = payload.Contested ? "ГРУЗ ОСПАРИВАЕТСЯ" : payload.Moving ? "СОПРОВОЖДЕНИЕ" : "ЖДЁТ СОПРОВОЖДЕНИЯ";
+                string state = (payload.Contested ? "ОСПАРИВАЕТСЯ" : payload.Moving ? "В ДВИЖЕНИИ" : "ОЖИДАЕТ") + "  ·  РУБЕЖИ " + payload.Checkpoints + "/" + Payload.TotalCheckpoints;
                 GUI.Label(new Rect(Screen.width / 2f - 170, 49, 340, 30), state, text);
             }
             else
