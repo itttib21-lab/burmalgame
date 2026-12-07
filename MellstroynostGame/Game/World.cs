@@ -230,5 +230,6 @@ public sealed class World(float width = 1200, float height = 700)
         _fighters.AddRange(_pending); _pending.Clear();
     }
     public Vector2 Navigate(Fighter bot, Fighter target) => _navigator.Direction(this, bot, target);
+    public Vector2 Navigate(Fighter bot, Vector2 target) => _navigator.Direction(this, bot, target);
     public FighterInput BotInput(Fighter bot, Fighter? preferred = null) => _bots.Decide(this, bot, preferred);
 }

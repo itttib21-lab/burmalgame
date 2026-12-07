@@ -71,11 +71,15 @@ namespace Canyon
             arena = maps.All.ElementAt(selectedMap); scene.BuildArena(arena);
             world = new World(arena); rig = new ThirdPersonRig();
             string name = string.IsNullOrWhiteSpace(nickname) ? "Игрок" : nickname.Trim();
-            player = characters.Create(characterIds[selectedCharacter], name, 0, arena.Spawns[0]); world.Add(player);
-            for (int i = 1; i <= botCount; i++)
+            if (teamMode) StartTeamBattle(name);
+            else
             {
-                NVector2 spawn = i < arena.Spawns.Count ? arena.Spawns[i] : arena.Spawns[0] + new NVector2(120, 0);
-                var bot = characters.Create(characterIds[(selectedCharacter + i) % characterIds.Length], "Бот " + i, i, spawn); world.Add(bot);
+                player = characters.Create(characterIds[selectedCharacter], name, 0, arena.Spawns[0]); world.Add(player);
+                for (int i = 1; i <= botCount; i++)
+                {
+                    NVector2 spawn = i < arena.Spawns.Count ? arena.Spawns[i] : arena.Spawns[0] + new NVector2(120, 0);
+                    var bot = characters.Create(characterIds[(selectedCharacter + i) % characterIds.Length], "Бот " + i, i, spawn); world.Add(bot);
+                }
             }
             world.Damaged += OnDamage;
             world.AbilityUsed += OnAbility;
@@ -105,7 +109,7 @@ namespace Canyon
                 var commands = new Dictionary<int, FighterInput>();
                 var move = UnityThirdPersonInput.Movement(rig, Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
                 commands[player.Id] = new FighterInput(move, rig.Aim(arena), Input.GetMouseButton(0), secondary, ability, ultimate, taunt);
-                foreach (var f in world.Fighters) if (f != player && f.OwnerId == 0 && f.IsAlive) commands[f.Id] = world.BotInput(f);
+                foreach (var f in world.Fighters) if (f != player && f.OwnerId == 0 && f.IsAlive) commands[f.Id] = teamMode ? TeamBotInput(f) : world.BotInput(f);
                 secondary = ability = ultimate = taunt = false;
                 world.Update(Tick, commands); accumulator -= Tick;
                 foreach (var f in world.Fighters)
@@ -115,7 +119,8 @@ namespace Canyon
                     if (current > previous + Tick && views.TryGetValue(f.Id, out var view)) { view.Attack(); if (f == player) audioFeedback.Attack(); }
                     lastPrimary[f.Id] = current;
                 }
-                if (!player.IsAlive || world.Fighters.Count(f => f.OwnerId == 0 && f.IsAlive) <= 1)
+                if (teamMode) StepTeamBattle(Tick);
+                if (!teamMode && (!player.IsAlive || world.Fighters.Count(f => f.OwnerId == 0 && f.IsAlive) <= 1))
                 { ended = true; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; break; }
             }
             SyncFighters(); SyncEffects(); scene.UpdateHazards(world.MapRuntime, world.Time);
@@ -181,6 +186,7 @@ namespace Canyon
         void CleanMatch(bool buildPreview = true)
         {
             bool wasPlaying = inMatch;
+            ClearTeamBattle();
             inMatch = false; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             foreach (var v in views.Values) if (v) Destroy(v.gameObject); views.Clear(); lastPrimary.Clear(); appearance.Clear();
             foreach (var p in projectiles.Values) if (p) Destroy(p); projectiles.Clear();
@@ -220,6 +226,7 @@ namespace Canyon
             GUI.Label(new Rect(25, 51, 355, 24), "ПКМ: " + player.Cooldown(AbilitySlot.Secondary).ToString("0.0") + "   E: " + player.Cooldown(AbilitySlot.Ability).ToString("0.0") + "   Q: " + player.Cooldown(AbilitySlot.Ultimate).ToString("0.0"), text);
             GUI.Label(new Rect(25, 80, 355, 24), "WASD · мышь · ЛКМ · ПКМ · E · Q · T", text);
             DrawMinimap();
+            if (teamMode) DrawTeamHud();
             if (player.HasEffect(EffectKind.Blind))
             {
                 Color prior = GUI.color; GUI.color = new Color(0, 0, 0, .65f);
@@ -230,7 +237,7 @@ namespace Canyon
             if (ended)
             {
                 GUI.Box(new Rect(Screen.width / 2f - 180, Screen.height / 2f - 90, 360, 180), "");
-                GUI.Label(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 70, 250, 35), player.IsAlive ? "Победа!" : "Поражение", title);
+                GUI.Label(new Rect(Screen.width / 2f - 100, Screen.height / 2f - 70, 250, 35), (teamMode ? point.Winner == 0 : player.IsAlive) ? "Победа!" : "Поражение", title);
                 if (GUI.Button(new Rect(Screen.width / 2f - 140, Screen.height / 2f - 15, 280, 40), "Реванш", button)) Begin();
                 if (GUI.Button(new Rect(Screen.width / 2f - 140, Screen.height / 2f + 32, 280, 40), "В меню", button)) CleanMatch();
             }
@@ -247,10 +254,15 @@ namespace Canyon
                 GUI.DrawTexture(new Rect(x + b.X / arena.Width * width, y + b.Y / arena.Height * height,
                     b.Width / arena.Width * width, b.Height / arena.Height * height), Texture2D.whiteTexture);
             }
+            if (teamMode)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(x + pointPosition.X / arena.Width * width - 4, y + pointPosition.Y / arena.Height * height - 4, 8, 8), Texture2D.whiteTexture);
+            }
             foreach (var f in world.Fighters)
             {
                 if (!f.IsAlive) continue;
-                GUI.color = f == player ? new Color(.25f, .85f, 1, 1) : new Color(1, .35f, .20f, 1);
+                GUI.color = f == player || (teamMode && f.Team == player.Team) ? new Color(.25f, .85f, 1, 1) : new Color(1, .35f, .20f, 1);
                 GUI.DrawTexture(new Rect(x + f.Position.X / arena.Width * width - 3, y + f.Position.Y / arena.Height * height - 3, 6, 6), Texture2D.whiteTexture);
             }
             GUI.color = old;

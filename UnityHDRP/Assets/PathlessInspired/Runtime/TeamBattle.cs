@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MellstroynostGame.Game;
+using UnityEngine;
+using NVector2 = System.Numerics.Vector2;
+
+namespace Canyon
+{
+    public sealed partial class ArenaMatch
+    {
+        // Editable in the ArenaMatch inspector. Combatant stats still belong to the legacy core.
+        public ControlPointConfig controlPointSettings = new ControlPointConfig();
+        bool teamMode = true;
+        ControlPoint point;
+        NVector2 pointPosition;
+        GameObject pointMarker;
+        readonly List<TeamSlot> roster = new List<TeamSlot>();
+        readonly List<string> killFeed = new List<string>();
+        sealed class TeamSlot
+        {
+            public string Character, Name;
+            public int Team, Kills, Deaths;
+            public NVector2 Spawn;
+            public Fighter Fighter;
+            public float RespawnAt = -1;
+            public bool Human;
+        }
+        void StartTeamBattle(string name)
+        {
+            point = new ControlPoint(controlPointSettings);
+            // Find a navigable point even on arenas with central walls.
+            pointPosition = world.FindFreePosition(new NVector2(arena.Width / 2, arena.Height / 2), 35);
+            NVector2 blue = arena.Spawns[0];
+            NVector2 red = arena.Spawns.OrderByDescending(s => NVector2.DistanceSquared(s, blue)).First();
+            for (int i = 0; i < 12; i++)
+            {
+                int team = i / 6, index = i % 6;
+                NVector2 anchor = team == 0 ? blue : red;
+                var offset = new NVector2((index % 3 - 1) * 55, (index / 3 == 0 ? -1 : 1) * 45);
+                var slot = new TeamSlot { Team = team, Human = i == 0,
+                    Character = characterIds[(selectedCharacter + i) % characterIds.Length],
+                    Name = i == 0 ? name : "Бот " + i, Spawn = anchor + offset };
+                roster.Add(slot); SpawnSlot(slot);
+            }
+            pointMarker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pointMarker.name = "Control point";
+            pointMarker.transform.position = new Vector3(pointPosition.X * Scale, .07f, pointPosition.Y * Scale);
+            float diameter = controlPointSettings.radius * Scale * 2;
+            pointMarker.transform.localScale = new Vector3(diameter, .025f, diameter);
+            pointMarker.GetComponent<Renderer>().sharedMaterial = scene.FighterPaint(new Color(.24f, .72f, .82f));
+            var collider = pointMarker.GetComponent<Collider>(); if (collider) Destroy(collider);
+            world.Killed += OnTeamKill;
+        }
+        void SpawnSlot(TeamSlot slot)
+        {
+            var fighter = characters.Create(slot.Character, slot.Name, slot.Team, slot.Spawn);
+            world.Add(fighter); slot.Fighter = fighter; slot.RespawnAt = -1;
+            if (slot.Human) { player = fighter; if (rig != null) rig.Reset(player.Position, arena); }
+        }
+        FighterInput TeamBotInput(Fighter bot)
+        {
+            var action = world.BotInput(bot);
+            var closest = world.EnemiesOf(bot).OrderBy(e => NVector2.DistanceSquared(e.Position, bot.Position)).FirstOrDefault();
+            // Fight nearby opponents, otherwise travel toward the objective using the wall-aware navigator.
+            if (closest != null && NVector2.DistanceSquared(closest.Position, bot.Position) < 300 * 300 && world.HasLineOfSight(bot.Position, closest.Position)) return action;
+            var move = NVector2.DistanceSquared(bot.Position, pointPosition) > controlPointSettings.radius * controlPointSettings.radius * .36f
+                ? world.Navigate(bot, pointPosition) : NVector2.Zero;
+            return new FighterInput(move, action.Aim, action.Primary, action.Secondary, action.Ability, action.Ultimate);
+        }
+        void StepTeamBattle(float dt)
+        {
+            foreach (var slot in roster)
+            {
+                if (slot.Fighter.IsAlive) continue;
+                if (slot.RespawnAt < 0) slot.RespawnAt = world.Time + controlPointSettings.respawnSeconds;
+                if (world.Time >= slot.RespawnAt)
+                {
+                    world.Remove(slot.Fighter); SpawnSlot(slot);
+                }
+            }
+            int blue = 0, red = 0;
+            foreach (var slot in roster)
+            {
+                Fighter f = slot.Fighter;
+                if (!f.IsAlive || NVector2.DistanceSquared(f.Position, pointPosition) > controlPointSettings.radius * controlPointSettings.radius || !world.HasLineOfSight(f.Position, pointPosition)) continue;
+                if (slot.Team == 0) blue++; else red++;
+            }
+            point.Step(dt, blue, red);
+            if (point.Winner >= 0)
+            { ended = true; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        }
+        void OnTeamKill(KillEvent e)
+        {
+            var killer = roster.FirstOrDefault(s => s.Fighter.Id == e.KillerId);
+            var victim = roster.FirstOrDefault(s => s.Fighter.Id == e.VictimId);
+            if (killer != null) killer.Kills++;
+            if (victim != null) victim.Deaths++;
+            killFeed.Insert(0, e.Killer + " → " + e.Victim);
+            if (killFeed.Count > 4) killFeed.RemoveAt(killFeed.Count - 1);
+        }
+        void DrawTeamHud()
+        {
+            GUI.Box(new Rect(Screen.width / 2f - 190, 12, 380, 85), "");
+            GUI.Label(new Rect(Screen.width / 2f - 172, 18, 350, 28), "СИНИЕ " + point.Score(0).ToString("0") + "  :  " + point.Score(1).ToString("0") + " КРАСНЫЕ", text);
+            string state = point.Contested ? "ТОЧКА ОСПАРИВАЕТСЯ" : point.CapturingTeam >= 0 ? "ЗАХВАТ " + (point.Progress * 100).ToString("0") + "%" : point.Owner < 0 ? "ТОЧКА НЕЙТРАЛЬНА" : point.Owner == 0 ? "ТОЧКА: СИНИЕ" : "ТОЧКА: КРАСНЫЕ";
+            GUI.Label(new Rect(Screen.width / 2f - 170, 49, 340, 30), state, text);
+            for (int i = 0; i < killFeed.Count; i++) GUI.Label(new Rect(Screen.width - 300, 152 + i * 24, 280, 25), killFeed[i], text);
+            if (!player.IsAlive)
+            {
+                var slot = roster.First(s => s.Human);
+                GUI.Label(new Rect(Screen.width / 2f - 145, Screen.height / 2f + 30, 320, 30), "Возрождение: " + Math.Max(0, slot.RespawnAt - world.Time).ToString("0.0"), text);
+            }
+            if (Input.GetKey(KeyCode.Tab))
+            {
+                GUI.Box(new Rect(Screen.width / 2f - 280, 120, 560, 340), "");
+                GUI.Label(new Rect(Screen.width / 2f - 250, 130, 500, 28), "КОМАНДЫ  ·  УБИЙСТВА / СМЕРТИ", text);
+                for (int i = 0; i < 6; i++)
+                {
+                    var a = roster[i]; var b = roster[i + 6];
+                    GUI.Label(new Rect(Screen.width / 2f - 250, 170 + i * 42, 240, 30), a.Name + "  " + a.Kills + "/" + a.Deaths, text);
+                    GUI.Label(new Rect(Screen.width / 2f + 20, 170 + i * 42, 240, 30), b.Name + "  " + b.Kills + "/" + b.Deaths, text);
+                }
+            }
+        }
+        void ClearTeamBattle()
+        {
+            if (pointMarker) Destroy(pointMarker);
+            pointMarker = null; point = null; roster.Clear(); killFeed.Clear();
+        }
+    }
+}

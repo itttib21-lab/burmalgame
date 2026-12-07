@@ -35,8 +35,8 @@ namespace UnityEngine
  public static class RenderSettings { public static Light sun; }
  public enum CursorLockMode { None, Locked }
  public static class Cursor { public static CursorLockMode lockState; public static bool visible; }
- public enum KeyCode { Escape,E,Q,T }
- public static class Input { public static bool GetKeyDown(KeyCode k)=>false; public static bool GetMouseButton(int i)=>false; public static bool GetMouseButtonDown(int i)=>false; public static float GetAxisRaw(string s)=>0; }
+ public enum KeyCode { Escape,E,Q,T,Tab }
+ public static class Input { public static bool GetKeyDown(KeyCode k)=>false; public static bool GetKey(KeyCode k)=>false; public static bool GetMouseButton(int i)=>false; public static bool GetMouseButtonDown(int i)=>false; public static float GetAxisRaw(string s)=>0; }
  public class Font:Object { }
  public static class Resources { public static T Load<T>(string s) where T:class => null; }
  public struct Rect { public Rect(float a,float b,float c,float d){} }

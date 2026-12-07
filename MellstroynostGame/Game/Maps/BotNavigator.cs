@@ -10,13 +10,16 @@ internal sealed class BotNavigator
     private static readonly (int X, int Y)[] Steps = [(1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)];
 
     public Vector2 Direction(World world, Fighter bot, Fighter target)
+        => Direction(world, bot, target.Position);
+
+    public Vector2 Direction(World world, Fighter bot, Vector2 target)
     {
-        Vector2 direct = target.Position - bot.Position;
-        if (!world.FirstWallHit(bot.Position, target.Position, bot.Radius).HasValue)
+        Vector2 direct = target - bot.Position;
+        if (!world.FirstWallHit(bot.Position, target, bot.Radius).HasValue)
         { _cache.Remove(bot.Id); return Math2D.NormalizeOrZero(direct); }
         if (!_cache.TryGetValue(bot.Id, out var cache) || world.Time >= cache.NextSearch || Math.Abs(cache.Radius - bot.Radius) > 1)
         {
-            cache = (world.Time + .6f, bot.Radius, FindRoute(world, bot.Position, target.Position, bot.Radius));
+            cache = (world.Time + .6f, bot.Radius, FindRoute(world, bot.Position, target, bot.Radius));
             _cache[bot.Id] = cache;
         }
         while (cache.Route.Count > 0 && Vector2.DistanceSquared(cache.Route[0], bot.Position) < 18 * 18) cache.Route.RemoveAt(0);
