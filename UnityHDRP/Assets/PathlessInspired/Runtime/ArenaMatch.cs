@@ -107,7 +107,7 @@ namespace Canyon
             battleCamera.transform.rotation = Quaternion.LookRotation(new Vector3(d.X, d.Y, d.Z), Vector3.up);
         }
         void OnDamage(DamageEvent e) { if (views.TryGetValue(e.FighterId, out var view)) view.Hit(); }
-        void OnAbility(AbilityEvent e) { if (views.TryGetValue(e.FighterId, out var view)) view.Attack(); }
+        void OnAbility(AbilityEvent e) { if (views.TryGetValue(e.FighterId, out var view)) view.Attack(e.Slot); }
         void SyncFighters()
         {
             var active = new HashSet<int>();

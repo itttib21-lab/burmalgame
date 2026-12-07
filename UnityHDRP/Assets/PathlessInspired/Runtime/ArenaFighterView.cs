@@ -8,6 +8,8 @@ namespace Canyon
     {
         Transform torso, head, leftArm, rightArm, leftLeg, rightLeg;
         float step, action, hurt, death;
+        AbilitySlot actionSlot;
+        readonly Transform[] spiderLegs = new Transform[6];
         bool wasAlive = true;
         public Fighter Fighter { get; private set; }
         Material material;
@@ -30,6 +32,7 @@ namespace Canyon
                 for (int i = 0; i < 6; i++)
                 {
                     var limb = Joint("Spider limb", torso, new Vector3(i < 3 ? -.32f : .32f, -.1f, (i % 3 - 1) * .2f));
+                    spiderLegs[i] = limb;
                     limb.localRotation = Quaternion.Euler(0, 0, i < 3 ? 50 : -50);
                     Part("Limb", limb, PrimitiveType.Capsule, new Vector3(0, -.3f, 0), new Vector3(.09f, .36f, .09f));
                 }
@@ -44,7 +47,7 @@ namespace Canyon
             p.GetComponent<Renderer>().sharedMaterial = material;
             var col = p.GetComponent<Collider>(); if (col) Destroy(col);
         }
-        public void Attack() { action = 1; }
+        public void Attack(AbilitySlot slot = AbilitySlot.Primary) { actionSlot = slot; action = 1; }
         public void Hit() { hurt = 1; }
         void Update()
         {
@@ -57,13 +60,17 @@ namespace Canyon
             wasAlive = Fighter.IsAlive;
             float stride = Mathf.Sin(step) * speed;
             float strike = Mathf.Sin((1 - action) * Mathf.PI) * (action > 0 ? 1 : 0);
-            torso.localRotation = Quaternion.Euler(6 * speed + hurt * -12 + death * 78, 0, stride * 4);
+            float burst = actionSlot == AbilitySlot.Ultimate ? strike : 0;
+            float dashLean = actionSlot == AbilitySlot.Secondary || actionSlot == AbilitySlot.Ability ? strike * 18 : 0;
+            torso.localRotation = Quaternion.Euler(6 * speed + dashLean + hurt * -12 + death * 78, strike * 12, stride * 4);
             torso.localPosition = new Vector3(0, .95f + Mathf.Abs(stride) * .07f + Mathf.Sin(Time.time * 2) * .015f, 0);
             leftLeg.localRotation = Quaternion.Euler(stride * 34, 0, 0);
             rightLeg.localRotation = Quaternion.Euler(-stride * 34, 0, 0);
-            leftArm.localRotation = Quaternion.Euler(-stride * 26 - strike * 25, 0, 8);
+            leftArm.localRotation = Quaternion.Euler(-stride * 26 - strike * 25 - burst * 100, 0, 8 + burst * 28);
             rightArm.localRotation = Quaternion.Euler(stride * 26 - strike * 115, 0, -8 - strike * 25);
-            head.localRotation = Quaternion.Euler(-death * 15, 0, -stride * 4);
+            head.localRotation = Quaternion.Euler(-death * 15 - burst * 10, 0, -stride * 4);
+            for (int i = 0; i < spiderLegs.Length; i++)
+                if (spiderLegs[i]) spiderLegs[i].localRotation = Quaternion.Euler(Mathf.Sin(step + i * 1.3f) * speed * 20, 0, (i < 3 ? 1 : -1) * (50 + speed * 10 + strike * 15));
         }
     }
 }
