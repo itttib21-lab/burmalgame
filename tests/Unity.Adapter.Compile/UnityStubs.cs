@@ -15,9 +15,9 @@ namespace UnityEngine
  public static class Mathf { public const float PI=(float)Math.PI; public static float Sin(float f)=>0; public static float Cos(float f)=>0; public static float Exp(float f)=>0; public static float Abs(float f)=>0; public static float Min(float a,float b)=>0; public static float Max(float a,float b)=>0; public static int Max(int a,int b)=>0; public static int Min(int a,int b)=>0; public static float Clamp(float v,float a,float b)=>0; public static float Clamp01(float v)=>0; public static float Lerp(float a,float b,float t)=>0; public static float MoveTowards(float a,float b,float d)=>0; public static int CeilToInt(float v)=>0; }
  public static class Time { public static float deltaTime,time,unscaledTime,timeScale; }
  public static class Application { public static int targetFrameRate; }
- public static class Debug { public static void LogError(string s){} }
+ public static class Debug { public static void LogError(string s){} public static void LogWarning(string s){} }
  public enum PrimitiveType { Cube, Sphere, Capsule, Cylinder }
- public class Shader:Object { }
+ public class Shader:Object { public bool isSupported; }
  public class Material:Object { public Material(Shader s){} public void SetColor(string n,Color c){} }
  public class Renderer:Component { public Material sharedMaterial; }
  public class MeshRenderer:Renderer { }
@@ -47,12 +47,13 @@ namespace UnityEngine
  public enum TextAnchor { MiddleCenter }
  public class Texture2D:Object { public static Texture2D whiteTexture=>new Texture2D(); }
  public struct Matrix4x4 { public static Matrix4x4 TRS(Vector3 p,Quaternion q,Vector3 s)=>new Matrix4x4(); }
- public class GUIStyle { public GUIStyle(GUIStyle s){} public Font font; public int fontSize; public FontStyle fontStyle; public TextAnchor alignment; public GUIStyleState normal=new GUIStyleState(); }
+ public class GUIStyle { public GUIStyle(GUIStyle s){} public Font font; public int fontSize; public bool wordWrap; public FontStyle fontStyle; public TextAnchor alignment; public GUIStyleState normal=new GUIStyleState(); }
  public class GUISkin { public GUIStyle label=new GUIStyle(null),button=new GUIStyle(null),textField=new GUIStyle(null); }
  public static class GUI { public static GUISkin skin=new GUISkin(); public static Matrix4x4 matrix; public static Color color,backgroundColor; public static void DrawTexture(Rect r,Texture2D t){} public static void Box(Rect r,string s){} public static void Label(Rect r,string s,GUIStyle style){} public static bool Button(Rect r,string s,GUIStyle style)=>false; public static string TextField(Rect r,string s,int max)=>s; public static string TextField(Rect r,string s,int max,GUIStyle style)=>s; }
 }
 namespace UnityEngine.Rendering
 {
+ public static class GraphicsSettings { public static UnityEngine.Object currentRenderPipeline; }
  public class Volume:UnityEngine.Behaviour { public bool isGlobal; public VolumeProfile profile; }
  public class VolumeProfile:UnityEngine.ScriptableObject { public T Add<T>(bool active) where T:new()=>new T(); }
  public class Parameter<T> { public void Override(T v){} }
@@ -60,6 +61,7 @@ namespace UnityEngine.Rendering
 namespace UnityEngine.Rendering.HighDefinition
 {
  using UnityEngine.Rendering;
+ public class HDRenderPipelineAsset:UnityEngine.Object { }
  public class HDAdditionalCameraData:UnityEngine.Behaviour { }
  public enum SkyType { Gradient }
  public enum ExposureMode { Fixed }

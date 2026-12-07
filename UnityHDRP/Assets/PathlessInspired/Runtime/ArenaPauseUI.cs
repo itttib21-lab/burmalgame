@@ -51,7 +51,7 @@ namespace Canyon
         }
         void OnApplicationFocus(bool focused)
         {
-            if (!focused) PauseMatch();
+            if (initialized && active == this && !focused) PauseMatch();
         }
         void DrawPauseMenu()
         {

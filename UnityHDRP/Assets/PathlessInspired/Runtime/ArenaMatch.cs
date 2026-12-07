@@ -13,6 +13,9 @@ namespace Canyon
     public sealed partial class ArenaMatch : MonoBehaviour
     {
         public const float Scale = .04f;
+        static ArenaMatch active;
+        public static ArenaMatch Active => active;
+        bool initialized;
         public CanyonScene scene;
         readonly CharacterRegistry characters = CharacterRegistry.CreateDefault();
         readonly ArenaRegistry maps = ArenaRegistry.CreateDefault();
@@ -42,8 +45,22 @@ namespace Canyon
         bool inMatch, ended, secondary, ability, ultimate, taunt;
         float accumulator;
         const float Tick = 1f / 60f;
-        void Start()
+        void Awake()
         {
+            // OnGUI is global: two live controllers draw two independent interfaces over each other.
+            if (active && active != this)
+            {
+                enabled = false;
+                Debug.LogWarning("Mellstroynost: removed a duplicate ArenaMatch component.");
+                Destroy(this);
+                return;
+            }
+            active = this;
+        }
+        public void Initialize(CanyonScene owner)
+        {
+            if (active != this || initialized) return;
+            scene = owner;
             audioFeedback = gameObject.AddComponent<ArenaAudio>();
             LoadPreferences();
             font = Resources.Load<Font>("Fonts/DejaVuSans"); Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
@@ -66,6 +83,7 @@ namespace Canyon
             previewPodium.GetComponent<Renderer>().sharedMaterial = scene.FighterPaint(new Color(.20f, .75f, .84f));
             var podiumCollider = previewPodium.GetComponent<Collider>(); if (podiumCollider) Destroy(podiumCollider);
             RefreshPreview();
+            initialized = true;
         }
         void Begin()
         {
@@ -112,7 +130,7 @@ namespace Canyon
         }
         void Update()
         {
-            if (!inMatch) return;
+            if (!initialized || active != this || !inMatch) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (ended) CleanMatch();
@@ -254,6 +272,7 @@ namespace Canyon
         }
         void OnGUI()
         {
+            if (!initialized || active != this) return;
             if (text == null)
             {
                 text = new GUIStyle(GUI.skin.label) { font = font, fontSize = 18, normal = { textColor = Color.white } };
@@ -344,6 +363,16 @@ namespace Canyon
             }
             GUI.color = old;
         }
-        void OnDestroy() { CleanMatch(false); if (menuCamera) Destroy(menuCamera.gameObject); if (previewObject) Destroy(previewObject); if (previewPodium) Destroy(previewPodium); }
+        void OnDestroy()
+        {
+            // A duplicate must never clean up the active controller's state or pause clock.
+            if (active != this) return;
+            active = null;
+            CleanMatch(false);
+            if (menuCamera) Destroy(menuCamera.gameObject);
+            if (previewObject) Destroy(previewObject);
+            if (previewPodium) Destroy(previewPodium);
+            if (audioFeedback) Destroy(audioFeedback);
+        }
     }
 }

@@ -8,6 +8,7 @@ namespace Canyon
     /// <summary>Builds a reproducible, self-contained exploration slice once at scene load.</summary>
     public sealed class CanyonScene : MonoBehaviour
     {
+        static CanyonScene active;
         public Shader paintedShader;
         public Shader emberShader;
         public ControlPointConfig controlPointSettings = new ControlPointConfig();
@@ -20,12 +21,32 @@ namespace Canyon
         readonly System.Collections.Generic.Dictionary<Color, Material> paintCache = new System.Collections.Generic.Dictionary<Color, Material>();
         readonly System.Collections.Generic.List<Mesh> landscapeMeshes = new System.Collections.Generic.List<Mesh>();
         GameObject[] hazardMarkers;
+        VolumeProfile atmosphereProfile;
+        string startupError;
+        GUIStyle errorStyle;
 
+        void Awake()
+        {
+            if (active && active != this)
+            {
+                enabled = false;
+                Debug.LogWarning("Mellstroynost: disabled a duplicate CanyonScene bootstrap.");
+                return;
+            }
+            active = this;
+        }
         void Start()
         {
-            if (!paintedShader || !emberShader) { Debug.LogError("Assign canyon shaders using Mellstroynost > Create HDRP canyon scene."); enabled = false; return; }
+            if (active != this) return;
+            if (!(GraphicsSettings.currentRenderPipeline is HDRenderPipelineAsset))
+            { StartupError("HDRP не активен. Останови Play и выбери Mellstroynost → Create HDRP canyon scene."); return; }
+            if (!paintedShader || !emberShader)
+            { StartupError("Шейдеры не назначены. Останови Play и заново создай сцену через меню Mellstroynost."); return; }
+            if (!paintedShader.isSupported || !emberShader.isSupported)
+            { StartupError("Шейдер каньона не работает. Проверь ошибки в Unity Console и поддержку HDRP видеокартой."); return; }
             Application.targetFrameRate = 60;
             world = new GameObject("Generated canyon").transform;
+            world.SetParent(transform, false);
             rock = Paint(new Color(.68f, .67f, .56f));
             darkRock = Paint(new Color(.48f, .56f, .55f));
             earth = Paint(new Color(.72f, .62f, .43f));
@@ -38,12 +59,29 @@ namespace Canyon
             gold = Paint(new Color(.94f, .62f, .22f));
             flame = new Material(emberShader); flame.SetColor("_Tint", new Color(4.5f, 1.15f, .16f, .75f)); materials.Add(flame);
             Atmosphere();
-            var match = gameObject.AddComponent<ArenaMatch>();
+            var match = ArenaMatch.Active;
+            if (!match) match = gameObject.AddComponent<ArenaMatch>();
+            match.enabled = true;
             match.scene = this;
             match.controlPointSettings = controlPointSettings;
             match.teamHeroSettings = teamHeroSettings;
             match.teamBotSettings = teamBotSettings;
             match.payloadSettings = payloadSettings;
+            match.Initialize(this);
+        }
+        void StartupError(string message)
+        {
+            startupError = message;
+            Debug.LogError("Mellstroynost: " + message);
+        }
+        void OnGUI()
+        {
+            if (active != this || string.IsNullOrEmpty(startupError)) return;
+            if (errorStyle == null)
+                errorStyle = new GUIStyle(GUI.skin.label) { font = Resources.Load<Font>("Fonts/DejaVuSans"), fontSize = 18, wordWrap = true, normal = { textColor = Color.white } };
+            float width = Mathf.Min(760, Screen.width - 40);
+            GUI.Box(new Rect(20, 20, width, 140), "");
+            GUI.Label(new Rect(35, 35, width - 30, 110), startupError, errorStyle);
         }
         Material Paint(Color color)
         {
@@ -53,7 +91,7 @@ namespace Canyon
         void Atmosphere()
         {
             var v = new GameObject("Global HDRP atmosphere").AddComponent<Volume>(); v.transform.parent = world; v.isGlobal = true;
-            var profile = ScriptableObject.CreateInstance<VolumeProfile>(); v.profile = profile;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>(); atmosphereProfile = profile; v.profile = profile;
             var visual = profile.Add<VisualEnvironment>(true); visual.skyType.Override((int)SkyType.Gradient);
             var sky = profile.Add<GradientSky>(true);
             sky.top.Override(new Color(.10f, .31f, .74f)); sky.middle.Override(new Color(.42f, .67f, .89f)); sky.bottom.Override(new Color(.94f, .85f, .67f)); sky.gradientDiffusion.Override(1.1f);
@@ -254,6 +292,12 @@ namespace Canyon
         }
         void OnDestroy()
         {
+            if (active != this) return;
+            active = null;
+            var match = ArenaMatch.Active;
+            if (match && match.scene == this) Destroy(match);
+            if (world) Destroy(world.gameObject);
+            if (atmosphereProfile) Destroy(atmosphereProfile);
             foreach (var m in materials) if (m) Destroy(m);
             foreach (var mesh in landscapeMeshes) if (mesh) Destroy(mesh);
         }
