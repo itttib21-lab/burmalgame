@@ -42,9 +42,10 @@ public sealed class ThirdPersonRig
         Position = new(camera.X, Height, camera.Y);
         // Keep the floor reticle at least a little ahead of the player even near a wall.
         float behind = Math.Max(0, Vector2.Dot(player - camera, Forward));
-        Pitch = Math.Max(Pitch, -MathF.Atan2(Height, behind + 45));
+        // Collision may temporarily limit the view, but must not overwrite the player's requested angle.
+        float effectivePitch = Math.Max(Pitch, -MathF.Atan2(Height, behind + 45));
         Vector2 f = Forward;
-        Direction = Vector3.Normalize(new Vector3(f.X * MathF.Cos(Pitch), MathF.Sin(Pitch), f.Y * MathF.Cos(Pitch)));
+        Direction = Vector3.Normalize(new Vector3(f.X * MathF.Cos(effectivePitch), MathF.Sin(effectivePitch), f.Y * MathF.Cos(effectivePitch)));
     }
     /// <summary>Intersect the centre reticle with the floor; attacks are still resolved on the ground plane.</summary>
     public Vector2 Aim(ArenaDefinition map)
