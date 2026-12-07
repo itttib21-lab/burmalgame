@@ -82,5 +82,40 @@ Check("healing cannot pass walls", TeamHeroRules.HealAllies(blockedWorld, medic,
     cfg.tankShieldSeconds = 0;
     try { cfg.Validate(); Check("invalid shield config rejected", false); } catch (ArgumentOutOfRangeException) { }
 }
+{
+    var w = new World(); var spawned = new Mytya("spawned", 0, new Vector2(100, 100));
+    var attacker = new Arthur("attacker", 1, new Vector2(150, 100)); w.Add(spawned); w.Add(attacker);
+    spawned.AddEffect(EffectKind.SpawnProtection, .2f);
+    float damageEvents = 0; w.DamageDealt += (_, _, damage) => damageEvents += damage;
+    spawned.TakeDamage(w, attacker, 40, new Vector2(100, 0));
+    spawned.TakeEnvironmentDamage(w, 10, "hazard");
+    spawned.AddEffect(EffectKind.Root, 1);
+    Check("spawn protection blocks damage, knockback and debuffs", spawned.Health == spawned.MaxHealth && spawned.Velocity == Vector2.Zero && !spawned.HasEffect(EffectKind.Root) && damageEvents == 0);
+    Check("protected fighter cannot contest objectives", !TeamHeroRules.CanContest(spawned));
+    TeamHeroRules.ApplySpawnInput(spawned, new FighterInput(Vector2.UnitX, Vector2.Zero, Taunt: true));
+    Check("moving and taunting keep protection", spawned.HasEffect(EffectKind.SpawnProtection));
+    TeamHeroRules.ApplySpawnInput(spawned, new FighterInput(Vector2.Zero, Vector2.Zero, Primary: true));
+    Check("attack attempt removes protection", !spawned.HasEffect(EffectKind.SpawnProtection) && TeamHeroRules.CanContest(spawned));
+    spawned.TakeDamage(w, attacker, 20, Vector2.Zero);
+    Check("damage resumes after attack", spawned.Health == spawned.MaxHealth - 20 && damageEvents == 20);
+    spawned.AddEffect(EffectKind.SpawnProtection, .1f);
+    w.Update(.1f, new Dictionary<int, FighterInput>());
+    Check("protection expires", !spawned.HasEffect(EffectKind.SpawnProtection));
+    spawned.AddEffect(EffectKind.SpawnProtection, 1);
+    TeamHeroRules.ApplySpawnInput(spawned, new FighterInput(Vector2.Zero, Vector2.Zero, Ultimate: true));
+    Check("ultimate attempt cancels even if not charged", !spawned.HasEffect(EffectKind.SpawnProtection));
+}
+{
+    var tracker = new AssistTracker(8);
+    tracker.Record(2, 1, 1); tracker.Record(2, 3, 2); tracker.Record(2, 1, 3); tracker.Record(2, 2, 4);
+    var credit = tracker.Resolve(2, 3, 11);
+    Check("assists deduplicated, boundary included and killer excluded", credit.SequenceEqual(new[] { 1 }));
+    Check("death clears contributions", tracker.Resolve(2, 3, 11).Length == 0);
+    tracker.Record(2, 1, 1); tracker.Record(2, 4, 7); tracker.Prune(10);
+    Check("old contributions expire and recent remain", tracker.Resolve(2, 9, 10).SequenceEqual(new[] { 4 }));
+    tracker.Record(2, 1, 1); tracker.Discard(2);
+    Check("environment death discards assists", tracker.Resolve(2, 9, 2).Length == 0);
+    try { _ = new AssistTracker(0); Check("invalid assist window rejected", false); } catch (ArgumentOutOfRangeException) { }
+}
 if (failures != 0) return 1;
 Console.WriteLine("Team hero rules passed."); return 0;

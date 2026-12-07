@@ -124,7 +124,12 @@ namespace Canyon
                 var move = UnityThirdPersonInput.Movement(rig, Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
                 commands[player.Id] = new FighterInput(move, rig.Aim(arena), Input.GetMouseButton(0), secondary, ability, ultimate, taunt);
                 foreach (var f in world.Fighters) if (f != player && f.OwnerId == 0 && f.IsAlive) commands[f.Id] = teamMode ? TeamBotInput(f) : world.BotInput(f);
-                if (teamMode) foreach (var f in world.Fighters) if (commands.TryGetValue(f.Id, out var command)) commands[f.Id] = GateUltimate(f, command);
+                if (teamMode) foreach (var f in world.Fighters)
+                    if (commands.TryGetValue(f.Id, out var command))
+                    {
+                        TeamHeroRules.ApplySpawnInput(f, command);
+                        commands[f.Id] = GateUltimate(f, command);
+                    }
                 secondary = ability = ultimate = taunt = false;
                 world.Update(Tick, commands); accumulator -= Tick;
                 foreach (var f in world.Fighters)

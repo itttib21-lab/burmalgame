@@ -20,12 +20,14 @@ namespace Canyon
         GameObject pointMarker, payloadVisual;
         float ObjectiveRadius => payloadMode ? payloadSettings.escortRadius : controlPointSettings.radius;
         int TeamWinner => payloadMode ? payload.Winner : point.Winner;
+        AssistTracker assists;
+        float nextAssistPrune;
         readonly List<TeamSlot> roster = new List<TeamSlot>();
         readonly List<string> killFeed = new List<string>();
         sealed class TeamSlot
         {
             public string Character, Name;
-            public int Team, Kills, Deaths;
+            public int Id, Team, Kills, Deaths, Assists;
             public NVector2 Spawn;
             public Fighter Fighter;
             public float RespawnAt = -1;
@@ -36,6 +38,8 @@ namespace Canyon
         {
             teamHeroSettings.Validate();
             controlPointSettings.Validate();
+            assists = new AssistTracker(teamHeroSettings.assistWindowSeconds);
+            nextAssistPrune = 0;
             NVector2 blue = arena.Spawns[0];
             NVector2 red = arena.Spawns.OrderByDescending(s => NVector2.DistanceSquared(s, blue)).First();
             if (payloadMode)
@@ -57,7 +61,7 @@ namespace Canyon
                 int team = i / 6, index = i % 6;
                 NVector2 anchor = team == 0 ? blue : red;
                 var offset = new NVector2((index % 3 - 1) * 55, (index / 3 == 0 ? -1 : 1) * 45);
-                var slot = new TeamSlot { Team = team, Human = i == 0,
+                var slot = new TeamSlot { Id = i + 1, Team = team, Human = i == 0,
                     Character = characterIds[(selectedCharacter + i) % characterIds.Length],
                     Name = i == 0 ? name : "Бот " + i, Spawn = anchor + offset };
                 roster.Add(slot); SpawnSlot(slot);
@@ -86,6 +90,7 @@ namespace Canyon
         {
             var fighter = characters.Create(slot.Character, slot.Name, slot.Team, slot.Spawn);
             world.Add(fighter); slot.Fighter = fighter; slot.RespawnAt = -1;
+            fighter.AddEffect(EffectKind.SpawnProtection, teamHeroSettings.spawnProtectionSeconds);
             if (slot.Human) { player = fighter; if (rig != null) rig.Reset(player.Position, arena); }
         }
         FighterInput TeamBotInput(Fighter bot)
@@ -110,7 +115,10 @@ namespace Canyon
         void OnTeamDamage(Fighter attacker, Fighter victim, float amount)
         {
             var slot = roster.FirstOrDefault(s => s.Fighter.Id == (attacker.OwnerId != 0 ? attacker.OwnerId : attacker.Id));
-            if (slot != null && victim.Team != slot.Team) slot.Ultimate.Add(amount * teamHeroSettings.ultimatePerDamage);
+            if (slot == null || victim.Team == slot.Team) return;
+            slot.Ultimate.Add(amount * teamHeroSettings.ultimatePerDamage);
+            var victimSlot = SlotFor(victim);
+            if (victimSlot != null && amount > 0) assists.Record(victimSlot.Id, slot.Id, world.Time);
         }
         void OnTeamAbility(AbilityEvent e)
         {
@@ -124,6 +132,7 @@ namespace Canyon
         }
         void StepTeamBattle(float dt)
         {
+            if (world.Time >= nextAssistPrune) { assists.Prune(world.Time); nextAssistPrune = world.Time + 1f; }
             foreach (var slot in roster)
             {
                 if (slot.Fighter.IsAlive) { slot.Ultimate.Add(teamHeroSettings.ultimatePassivePerSecond * dt); continue; }
@@ -137,7 +146,7 @@ namespace Canyon
             foreach (var slot in roster)
             {
                 Fighter f = slot.Fighter;
-                if (!f.IsAlive || NVector2.DistanceSquared(f.Position, pointPosition) > ObjectiveRadius * ObjectiveRadius || !world.HasLineOfSight(f.Position, pointPosition)) continue;
+                if (!TeamHeroRules.CanContest(f) || NVector2.DistanceSquared(f.Position, pointPosition) > ObjectiveRadius * ObjectiveRadius || !world.HasLineOfSight(f.Position, pointPosition)) continue;
                 if (slot.Team == 0) blue++; else red++;
             }
             if (payloadMode)
@@ -160,9 +169,22 @@ namespace Canyon
         {
             var killer = roster.FirstOrDefault(s => s.Fighter.Id == e.KillerId);
             var victim = roster.FirstOrDefault(s => s.Fighter.Id == e.VictimId);
-            if (killer != null) killer.Kills++;
-            if (victim != null) victim.Deaths++;
-            killFeed.Insert(0, e.Killer + " → " + e.Victim);
+            // Summoned units are not roster eliminations and do not count toward the scoreboard.
+            if (victim == null) return;
+            victim.Deaths++;
+            int[] credited = Array.Empty<int>();
+            if (killer != null && killer.Team != victim.Team)
+            {
+                killer.Kills++;
+                credited = assists.Resolve(victim.Id, killer.Id, world.Time);
+                foreach (var id in credited)
+                {
+                    var teammate = roster.FirstOrDefault(s => s.Id == id && s.Team == killer.Team);
+                    if (teammate != null) teammate.Assists++;
+                }
+            }
+            else assists.Discard(victim.Id);
+            killFeed.Insert(0, e.Killer + " → " + e.Victim + (credited.Length > 0 ? "  +" + credited.Length : ""));
             if (killFeed.Count > 4) killFeed.RemoveAt(killFeed.Count - 1);
         }
         void DrawTeamHud()
@@ -185,6 +207,8 @@ namespace Canyon
             var human = roster.First(s => s.Human);
             GUI.Label(new Rect(25, 110, 380, 28), "Q: " + human.Ultimate.Charge.ToString("0") + "%" + (human.Ultimate.Ready ? (player.Cooldown(AbilitySlot.Ultimate) > 0 ? " ОТКАТ" : " ГОТОВО") : " ЗАРЯД"), text);
             for (int i = 0; i < killFeed.Count; i++) GUI.Label(new Rect(Screen.width - 300, 152 + i * 24, 280, 25), killFeed[i], text);
+            if (player.HasEffect(EffectKind.SpawnProtection))
+                GUI.Label(new Rect(Screen.width / 2f - 150, Screen.height / 2f + 30, 330, 30), "ЗАЩИТА: атака или способность снимет её", text);
             if (!player.IsAlive)
             {
                 var slot = roster.First(s => s.Human);
@@ -193,12 +217,12 @@ namespace Canyon
             if (Input.GetKey(KeyCode.Tab))
             {
                 GUI.Box(new Rect(Screen.width / 2f - 280, 120, 560, 340), "");
-                GUI.Label(new Rect(Screen.width / 2f - 250, 130, 500, 28), "КОМАНДЫ  ·  УБИЙСТВА / СМЕРТИ", text);
+                GUI.Label(new Rect(Screen.width / 2f - 250, 130, 500, 28), "КОМАНДЫ  ·  УБИЙСТВА / СМЕРТИ / ПОМОЩЬ", text);
                 for (int i = 0; i < 6; i++)
                 {
                     var a = roster[i]; var b = roster[i + 6];
-                    GUI.Label(new Rect(Screen.width / 2f - 250, 170 + i * 42, 240, 30), a.Name + " [" + TeamHeroRules.RoleName(TeamHeroRules.Role(a.Character)) + "]  " + a.Kills + "/" + a.Deaths, text);
-                    GUI.Label(new Rect(Screen.width / 2f + 20, 170 + i * 42, 240, 30), b.Name + " [" + TeamHeroRules.RoleName(TeamHeroRules.Role(b.Character)) + "]  " + b.Kills + "/" + b.Deaths, text);
+                    GUI.Label(new Rect(Screen.width / 2f - 250, 170 + i * 42, 240, 30), a.Name + " [" + TeamHeroRules.RoleShort(TeamHeroRules.Role(a.Character)) + "]  " + a.Kills + "/" + a.Deaths + "/" + a.Assists, text);
+                    GUI.Label(new Rect(Screen.width / 2f + 20, 170 + i * 42, 240, 30), b.Name + " [" + TeamHeroRules.RoleShort(TeamHeroRules.Role(b.Character)) + "]  " + b.Kills + "/" + b.Deaths + "/" + b.Assists, text);
                 }
             }
         }
@@ -220,7 +244,7 @@ namespace Canyon
         {
             if (pointMarker) Destroy(pointMarker);
             if (payloadVisual) Destroy(payloadVisual);
-            pointMarker = null; payloadVisual = null; point = null; payload = null; roster.Clear(); killFeed.Clear();
+            pointMarker = null; payloadVisual = null; point = null; payload = null; assists = null; roster.Clear(); killFeed.Clear();
         }
     }
 }

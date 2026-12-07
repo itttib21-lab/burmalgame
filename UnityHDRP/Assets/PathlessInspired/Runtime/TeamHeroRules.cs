@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Numerics;
 using MellstroynostGame.Game;
 
@@ -11,6 +12,8 @@ namespace Canyon
     [Serializable]
     public sealed class TeamHeroConfig
     {
+        public float spawnProtectionSeconds = 2.5f;
+        public float assistWindowSeconds = 8f;
         public float ultimatePassivePerSecond = 1.25f;
         public float ultimatePerDamage = .12f;
         public float ultimatePerHealing = .15f;
@@ -23,7 +26,7 @@ namespace Canyon
         public float shieldedHealMultiplier = 1.3f;
         public void Validate()
         {
-            if (!Valid(ultimatePassivePerSecond) || !Valid(ultimatePerDamage) || !Valid(ultimatePerHealing) ||
+            if (!Valid(spawnProtectionSeconds) || !Valid(assistWindowSeconds) || assistWindowSeconds == 0 || !Valid(ultimatePassivePerSecond) || !Valid(ultimatePerDamage) || !Valid(ultimatePerHealing) ||
                 !Valid(supportHeal) || !Valid(supportBotMinMissingHealth) || !Valid(supportRange) || supportRange == 0 ||
                 !Valid(tankShield) || !Valid(tankShieldRange) || tankShieldRange == 0 ||
                 !Valid(tankShieldSeconds) || tankShieldSeconds == 0 || !Valid(shieldedHealMultiplier) || shieldedHealMultiplier < 1)
@@ -48,11 +51,22 @@ namespace Canyon
         {
             switch (role) { case HeroRole.Tank: return "ТАНК"; case HeroRole.Support: return "ПОДДЕРЖКА"; default: return "УРОН"; }
         }
+        public static string RoleShort(HeroRole role)
+        {
+            switch (role) { case HeroRole.Tank: return "Т"; case HeroRole.Support: return "П"; default: return "У"; }
+        }
         public static FighterInput GateUltimate(FighterInput input, UltimateMeter meter)
         {
             return new FighterInput(input.Move, input.Aim, input.Primary, input.Secondary, input.Ability,
                 input.Ultimate && meter != null && meter.Ready, input.Taunt);
         }
+        /// <summary>Any attack/ability attempt cancels spawn protection, even if on cooldown.</summary>
+        public static void ApplySpawnInput(Fighter fighter, FighterInput input)
+        {
+            if (input.Primary || input.Secondary || input.Ability || input.Ultimate)
+                fighter.RemoveEffect(EffectKind.SpawnProtection);
+        }
+        public static bool CanContest(Fighter fighter) => fighter.IsAlive && !fighter.HasEffect(EffectKind.SpawnProtection);
         /// <summary>Save healing for meaningful missing health or a self-cleanse.</summary>
         public static bool SupportShouldUseAbility(World world, Fighter healer, TeamHeroConfig config)
         {
@@ -89,6 +103,40 @@ namespace Canyon
                 healed += ally.Health - before;
             }
             return healed;
+        }
+    }
+
+    /// <summary>Tracks recent effective damage by stable roster slot, including across attacker respawns.</summary>
+    public sealed class AssistTracker
+    {
+        readonly float window;
+        readonly Dictionary<int, Dictionary<int, float>> hits = new Dictionary<int, Dictionary<int, float>>();
+        public AssistTracker(float windowSeconds)
+        {
+            if (windowSeconds <= 0 || float.IsNaN(windowSeconds) || float.IsInfinity(windowSeconds)) throw new ArgumentOutOfRangeException(nameof(windowSeconds));
+            window = windowSeconds;
+        }
+        public void Record(int victim, int attacker, float time)
+        {
+            if (victim == attacker || float.IsNaN(time) || float.IsInfinity(time)) return;
+            if (!hits.TryGetValue(victim, out var entries)) { entries = new Dictionary<int, float>(); hits.Add(victim, entries); }
+            entries[attacker] = time;
+        }
+        public int[] Resolve(int victim, int killer, float time)
+        {
+            if (!hits.TryGetValue(victim, out var entries)) return Array.Empty<int>();
+            hits.Remove(victim);
+            return entries.Where(e => e.Key != killer && e.Value <= time && time - e.Value <= window).Select(e => e.Key).OrderBy(x => x).ToArray();
+        }
+        public void Discard(int victim) => hits.Remove(victim);
+        public void Prune(float time)
+        {
+            foreach (var victim in hits.Keys.ToArray())
+            {
+                var entries = hits[victim];
+                foreach (var attacker in entries.Where(e => time - e.Value > window).Select(e => e.Key).ToArray()) entries.Remove(attacker);
+                if (entries.Count == 0) hits.Remove(victim);
+            }
         }
     }
 

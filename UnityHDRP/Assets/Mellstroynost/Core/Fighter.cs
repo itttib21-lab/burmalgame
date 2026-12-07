@@ -62,11 +62,13 @@ public abstract class Fighter
     public void AddEffect(EffectKind kind, float duration, float magnitude = 1f)
     {
         if (duration <= 0 || !IsAlive) return;
+        if (HasEffect(EffectKind.SpawnProtection) && (kind is EffectKind.Stun or EffectKind.Root or EffectKind.Slow or EffectKind.Blind or EffectKind.Slippery)) return;
         var current = _effects.Find(e => e.Kind == kind);
         if (current == null) _effects.Add(new StatusEffect(kind, duration, magnitude));
         else { current.Remaining = Math.Max(current.Remaining, duration); current.Magnitude = Math.Max(current.Magnitude, magnitude); }
     }
 
+    public void RemoveEffect(EffectKind kind) => _effects.RemoveAll(e => e.Kind == kind);
     public void Cleanse() => _effects.RemoveAll(e => e.Kind is EffectKind.Stun or EffectKind.Root or EffectKind.Slow or EffectKind.Blind or EffectKind.Slippery);
     public void Heal(float amount) { if (IsAlive && amount > 0) Health = Math.Min(MaxHealth, Health + amount); }
 
@@ -87,7 +89,7 @@ public abstract class Fighter
 
     internal void TakeDamage(World world, Fighter attacker, float damage, Vector2 knockback)
     {
-        if (!IsAlive || !attacker.IsAlive || Team == attacker.Team || damage <= 0) return;
+        if (!IsAlive || HasEffect(EffectKind.SpawnProtection) || !attacker.IsAlive || Team == attacker.Team || damage <= 0) return;
         LastAttackerId = attacker.Id;
         OnAttacked(attacker);
         float before = Health;
@@ -100,7 +102,7 @@ public abstract class Fighter
 
     internal void TakeEnvironmentDamage(World world, float damage, string source)
     {
-        if (!IsAlive || damage <= 0) return;
+        if (!IsAlive || HasEffect(EffectKind.SpawnProtection) || damage <= 0) return;
         float before = Health;
         Health = Math.Max(0, Health - AbsorbShield(damage));
         world.ReportDamage(this, before - Health);

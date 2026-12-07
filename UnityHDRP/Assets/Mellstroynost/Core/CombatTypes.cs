@@ -9,7 +9,7 @@ namespace MellstroynostGame.Game
 {
 
 public enum CharacterStatus { Canon, NonCanon, Unclear }
-public enum EffectKind { Stun, Root, Slow, Blind, Slippery, DamageBoost, SpeedBoost, AttackSpeedBoost, SizeBoost }
+public enum EffectKind { Stun, Root, Slow, Blind, Slippery, DamageBoost, SpeedBoost, AttackSpeedBoost, SizeBoost, SpawnProtection }
 public enum AbilitySlot { Primary, Secondary, Ability, Ultimate }
 
 public readonly struct FighterInput
