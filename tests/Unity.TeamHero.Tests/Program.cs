@@ -38,5 +38,49 @@ var arena = new ArenaBuilder("walls", "Walls", ArenaSeason.Year2025, palette, "t
 var blockedWorld = new World(arena); var medic = new Mytya("medic", 0, new Vector2(150, 100)); var blockedAlly = new Arthur("blocked", 0, new Vector2(250, 100));
 blockedWorld.Add(medic); blockedWorld.Add(blockedAlly); blockedAlly.Health = 50;
 Check("healing cannot pass walls", TeamHeroRules.HealAllies(blockedWorld, medic, new TeamHeroConfig()) == 0 && blockedAlly.Health == 50);
+{
+    var w = new World();
+    var tank = new Fog("tank", 0, new Vector2(100, 100));
+    var support = new Mytya("support", 0, new Vector2(110, 100));
+    var friend = new Arthur("friend", 0, new Vector2(150, 100));
+    var foe = new Spider("foe", 1, new Vector2(160, 140));
+    w.Add(tank); w.Add(support); w.Add(friend); w.Add(foe);
+    var cfg = new TeamHeroConfig();
+    Check("support bot saves E when no healing is needed", !TeamHeroRules.SupportShouldUseAbility(w, support, cfg));
+    friend.Health = 50;
+    Check("support bot heals an injured ally", TeamHeroRules.SupportShouldUseAbility(w, support, cfg));
+    Check("shield affects self and allies only", TeamHeroRules.ShieldAllies(w, tank, cfg) == 3 && tank.Shield == 45 && friend.Shield == 45 && foe.Shield == 0);
+    TeamHeroRules.ShieldAllies(w, tank, cfg);
+    Check("shield grants do not stack", friend.Shield == 45);
+    float healing = TeamHeroRules.HealAllies(w, support, cfg);
+    Check("shield and healing synergy", Math.Abs(healing - 45.5f) < .001f && Math.Abs(friend.Health - 95.5f) < .001f);
+    float reported = 0;
+    w.DamageDealt += (a, v, damage) => { if (v == friend) reported += damage; };
+    friend.TakeDamage(w, foe, 60, Vector2.Zero);
+    Check("shield absorbs before health and excludes blocked damage from credit", friend.Shield == 0 && Math.Abs(friend.Health - 80.5f) < .001f && Math.Abs(reported - 15) < .001f);
+    friend.GrantShield(20, .1f); friend.GrantShield(10, .05f);
+    Check("weaker shield does not lower strength or duration", friend.Shield == 20 && Math.Abs(friend.ShieldRemaining - .1f) < .001f);
+    w.Update(.1f, new Dictionary<int, FighterInput>());
+    Check("shield expires", friend.Shield == 0 && friend.ShieldRemaining == 0);
+    friend.GrantShield(20, 2); float before = friend.Health;
+    friend.TakeEnvironmentDamage(w, 25, "hazard");
+    Check("shield protects against environmental damage", friend.Shield == 0 && Math.Abs(before - friend.Health - 5) < .001f);
+    friend.GrantShield(float.NaN, 2); friend.GrantShield(2, float.PositiveInfinity);
+    Check("invalid shields rejected", friend.Shield == 0);
+}
+{
+    var w = new World(arena);
+    var tank = new Fog("tank", 0, new Vector2(150, 100));
+    var ally = new Arthur("ally", 0, new Vector2(250, 100));
+    w.Add(tank); w.Add(ally); ally.Health = 50;
+    var cfg = new TeamHeroConfig();
+    Check("shield cannot pass through wall", TeamHeroRules.ShieldAllies(w, tank, cfg) == 1 && ally.Shield == 0);
+    var medic = new Mytya("medic", 0, new Vector2(150, 150)); w.Add(medic);
+    Check("support bot does not heal through wall", !TeamHeroRules.SupportShouldUseAbility(w, medic, cfg));
+    medic.AddEffect(EffectKind.Stun, 1);
+    Check("support bot cleanses stun", TeamHeroRules.SupportShouldUseAbility(w, medic, cfg));
+    cfg.tankShieldSeconds = 0;
+    try { cfg.Validate(); Check("invalid shield config rejected", false); } catch (ArgumentOutOfRangeException) { }
+}
 if (failures != 0) return 1;
 Console.WriteLine("Team hero rules passed."); return 0;

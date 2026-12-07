@@ -26,7 +26,7 @@ namespace UnityEngine
  public class Collider:Component { }
  public class MeshCollider:Collider { public Mesh sharedMesh; }
  public class CharacterController:Collider { public float height,radius; public Vector3 center; }
- public class Camera:Behaviour { public float fieldOfView,nearClipPlane,farClipPlane; }
+ public class Camera:Behaviour { public float fieldOfView,nearClipPlane,farClipPlane; public Vector3 WorldToScreenPoint(Vector3 v)=>v; }
  public class AudioListener:Behaviour { }
  public class AudioClip:Object { public static AudioClip Create(string n,int samples,int channels,int rate,bool stream)=>new AudioClip(); public bool SetData(float[] data,int offset)=>true; }
  public class AudioSource:Behaviour { public bool playOnAwake; public float spatialBlend,volume; public void PlayOneShot(AudioClip clip){} }

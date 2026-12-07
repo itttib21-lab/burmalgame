@@ -9,6 +9,7 @@ public abstract class Fighter
     private readonly List<StatusEffect> _effects = new();
     private readonly Queue<(float Time, Vector2 Position, float Health)> _history = new();
     private readonly HashSet<int> _dashHits = new();
+    private float _shieldRemaining;
     private float _dashRemaining;
     private float _dashDamage;
     private float _dashStun;
@@ -33,6 +34,8 @@ public abstract class Fighter
     public float MaxHealth => BaseMaxHealth * (HasEffect(EffectKind.SizeBoost) ? 1.5f : 1f);
     public virtual float Radius => BaseRadius * (HasEffect(EffectKind.SizeBoost) ? 1.45f : 1f);
     public bool IsAlive => Health > 0;
+    public float Shield { get; private set; }
+    public float ShieldRemaining => _shieldRemaining;
     public int? LastAttackerId { get; private set; }
     public abstract string CharacterId { get; }
     public virtual string DisplayCharacterId => CharacterId;
@@ -61,26 +64,41 @@ public abstract class Fighter
     public void Cleanse() => _effects.RemoveAll(e => e.Kind is EffectKind.Stun or EffectKind.Root or EffectKind.Slow or EffectKind.Blind or EffectKind.Slippery);
     public void Heal(float amount) { if (IsAlive && amount > 0) Health = Math.Min(MaxHealth, Health + amount); }
 
+    /// <summary>Refreshes a temporary shield without stacking multiple grants.</summary>
+    public void GrantShield(float amount, float duration)
+    {
+        if (!IsAlive || !float.IsFinite(amount) || !float.IsFinite(duration) || amount <= 0 || duration <= 0) return;
+        Shield = Math.Max(Shield, amount);
+        _shieldRemaining = Math.Max(_shieldRemaining, duration);
+    }
+    private float AbsorbShield(float damage)
+    {
+        float absorbed = Math.Min(Shield, damage);
+        Shield -= absorbed;
+        if (Shield <= 0) _shieldRemaining = 0;
+        return damage - absorbed;
+    }
+
     internal void TakeDamage(World world, Fighter attacker, float damage, Vector2 knockback)
     {
         if (!IsAlive || !attacker.IsAlive || Team == attacker.Team || damage <= 0) return;
         LastAttackerId = attacker.Id;
         OnAttacked(attacker);
         float before = Health;
-        Health = Math.Max(0, Health - damage * attacker.DamageMultiplier);
+        Health = Math.Max(0, Health - AbsorbShield(damage * attacker.DamageMultiplier));
         world.ReportDamage(this, before - Health);
         world.ReportDamageDealt(attacker, this, before - Health);
         Velocity += knockback;
-        if (!IsAlive) world.ReportKill(attacker, this);
+        if (!IsAlive) { Shield = 0; _shieldRemaining = 0; world.ReportKill(attacker, this); }
     }
 
     internal void TakeEnvironmentDamage(World world, float damage, string source)
     {
         if (!IsAlive || damage <= 0) return;
         float before = Health;
-        Health = Math.Max(0, Health - damage);
+        Health = Math.Max(0, Health - AbsorbShield(damage));
         world.ReportDamage(this, before - Health);
-        if (!IsAlive) world.ReportEnvironmentKill(source, this);
+        if (!IsAlive) { Shield = 0; _shieldRemaining = 0; world.ReportEnvironmentKill(source, this); }
     }
 
     protected virtual void OnAttacked(Fighter attacker) { }
@@ -96,6 +114,7 @@ public abstract class Fighter
     internal void Tick(World world, FighterInput input, float dt)
     {
         if (!IsAlive) return;
+        if (_shieldRemaining > 0) { _shieldRemaining = Math.Max(0, _shieldRemaining - dt); if (_shieldRemaining == 0) Shield = 0; }
         foreach (var slot in Enum.GetValues<AbilitySlot>()) _cooldowns[slot] = Math.Max(0, Cooldown(slot) - dt);
         foreach (var effect in _effects) effect.Remaining -= dt;
         _effects.RemoveAll(e => e.Remaining <= 0);

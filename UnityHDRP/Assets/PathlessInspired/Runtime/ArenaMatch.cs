@@ -232,7 +232,7 @@ namespace Canyon
             }
             if (!inMatch) { DrawLobby(); return; }
             GUI.Box(new Rect(12, 12, 380, teamMode ? 156 : 130), "");
-            GUI.Label(new Rect(25, 22, 355, 25), player.Name + "  HP: " + Mathf.CeilToInt(player.Health) + "/" + Mathf.CeilToInt(player.MaxHealth), text);
+            GUI.Label(new Rect(25, 22, 355, 25), player.Name + "  HP: " + Mathf.CeilToInt(player.Health) + "/" + Mathf.CeilToInt(player.MaxHealth) + (player.Shield > 0 ? "  ЩИТ: " + Mathf.CeilToInt(player.Shield) : ""), text);
             GUI.Label(new Rect(25, 51, 355, 24), "ПКМ: " + player.Cooldown(AbilitySlot.Secondary).ToString("0.0") + "   E: " + player.Cooldown(AbilitySlot.Ability).ToString("0.0") + (teamMode ? "   Q откат: " : "   Q: ") + player.Cooldown(AbilitySlot.Ultimate).ToString("0.0"), text);
             GUI.Label(new Rect(25, 80, 355, 24), "WASD · мышь · ЛКМ · ПКМ · E · Q · T", text);
             float healthRatio = player.MaxHealth > 0 ? Mathf.Clamp01(player.Health / player.MaxHealth) : 0;

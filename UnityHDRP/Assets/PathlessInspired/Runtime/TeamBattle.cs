@@ -67,15 +67,14 @@ namespace Canyon
         {
             var action = world.BotInput(bot);
             var closest = world.EnemiesOf(bot).OrderBy(e => NVector2.DistanceSquared(e.Position, bot.Position)).FirstOrDefault();
-            // Support bots use E when an injured ally is in reach, even outside combat.
-            bool needsHealing = bot.CharacterId == "mytya" && roster.Any(s => s.Fighter != bot && s.Team == bot.Team && s.Fighter.IsAlive &&
-                s.Fighter.Health < s.Fighter.MaxHealth && NVector2.DistanceSquared(s.Fighter.Position, bot.Position) <= teamHeroSettings.supportRange * teamHeroSettings.supportRange && world.HasLineOfSight(bot.Position, s.Fighter.Position));
+            bool abilityRequested = bot.CharacterId == "mytya"
+                ? TeamHeroRules.SupportShouldUseAbility(world, bot, teamHeroSettings) : action.Ability;
             // Fight nearby opponents, otherwise travel toward the objective using the wall-aware navigator.
             if (closest != null && NVector2.DistanceSquared(closest.Position, bot.Position) < 300 * 300 && world.HasLineOfSight(bot.Position, closest.Position))
-                return new FighterInput(action.Move, action.Aim, action.Primary, action.Secondary, action.Ability || needsHealing, action.Ultimate);
+                return new FighterInput(action.Move, action.Aim, action.Primary, action.Secondary, abilityRequested, action.Ultimate);
             var move = NVector2.DistanceSquared(bot.Position, pointPosition) > controlPointSettings.radius * controlPointSettings.radius * .36f
                 ? world.Navigate(bot, pointPosition) : NVector2.Zero;
-            return new FighterInput(move, action.Aim, action.Primary, action.Secondary, action.Ability || needsHealing, action.Ultimate);
+            return new FighterInput(move, action.Aim, action.Primary, action.Secondary, abilityRequested, action.Ultimate);
         }
         TeamSlot SlotFor(Fighter f) => roster.FirstOrDefault(s => s.Fighter == f);
         FighterInput GateUltimate(Fighter fighter, FighterInput input)
@@ -93,6 +92,8 @@ namespace Canyon
             var slot = roster.FirstOrDefault(s => s.Fighter.Id == e.FighterId);
             if (slot == null) return;
             if (e.Slot == AbilitySlot.Ultimate) slot.Ultimate.Spend();
+            if (slot.Character == "fog" && e.Slot == AbilitySlot.Ability)
+                TeamHeroRules.ShieldAllies(world, slot.Fighter, teamHeroSettings);
             if (slot.Character == "mytya" && e.Slot == AbilitySlot.Ability)
                 slot.Ultimate.Add(TeamHeroRules.HealAllies(world, slot.Fighter, teamHeroSettings) * teamHeroSettings.ultimatePerHealing);
         }
@@ -115,6 +116,11 @@ namespace Canyon
                 if (slot.Team == 0) blue++; else red++;
             }
             point.Step(dt, blue, red);
+            if (pointMarker)
+            {
+                Color tint = point.Contested ? new Color(1f, .65f, .12f) : point.Owner == 0 ? new Color(.12f, .72f, 1f) : point.Owner == 1 ? new Color(1f, .22f, .12f) : new Color(.24f, .72f, .82f);
+                pointMarker.GetComponent<Renderer>().sharedMaterial = scene.FighterPaint(tint);
+            }
             if (point.Winner >= 0)
             { ended = true; Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         }
@@ -133,6 +139,7 @@ namespace Canyon
             GUI.Label(new Rect(Screen.width / 2f - 172, 18, 350, 28), "СИНИЕ " + point.Score(0).ToString("0") + "  :  " + point.Score(1).ToString("0") + " КРАСНЫЕ", text);
             string state = point.Contested ? "ТОЧКА ОСПАРИВАЕТСЯ" : point.CapturingTeam >= 0 ? "ЗАХВАТ " + (point.Progress * 100).ToString("0") + "%" : point.Owner < 0 ? "ТОЧКА НЕЙТРАЛЬНА" : point.Owner == 0 ? "ТОЧКА: СИНИЕ" : "ТОЧКА: КРАСНЫЕ";
             GUI.Label(new Rect(Screen.width / 2f - 170, 49, 340, 30), state, text);
+            DrawAllyStatus();
             var human = roster.First(s => s.Human);
             GUI.Label(new Rect(25, 110, 380, 28), "Q: " + human.Ultimate.Charge.ToString("0") + "%" + (human.Ultimate.Ready ? (player.Cooldown(AbilitySlot.Ultimate) > 0 ? " ОТКАТ" : " ГОТОВО") : " ЗАРЯД"), text);
             for (int i = 0; i < killFeed.Count; i++) GUI.Label(new Rect(Screen.width - 300, 152 + i * 24, 280, 25), killFeed[i], text);
@@ -151,6 +158,20 @@ namespace Canyon
                     GUI.Label(new Rect(Screen.width / 2f - 250, 170 + i * 42, 240, 30), a.Name + " [" + TeamHeroRules.RoleName(TeamHeroRules.Role(a.Character)) + "]  " + a.Kills + "/" + a.Deaths, text);
                     GUI.Label(new Rect(Screen.width / 2f + 20, 170 + i * 42, 240, 30), b.Name + " [" + TeamHeroRules.RoleName(TeamHeroRules.Role(b.Character)) + "]  " + b.Kills + "/" + b.Deaths, text);
                 }
+            }
+        }
+        void DrawAllyStatus()
+        {
+            foreach (var slot in roster)
+            {
+                Fighter f = slot.Fighter;
+                if (f == player || !f.IsAlive || f.Team != player.Team || !world.HasLineOfSight(player.Position, f.Position)) continue;
+                var projected = battleCamera.WorldToScreenPoint(new Vector3(f.Position.X * Scale, 2.4f, f.Position.Y * Scale));
+                if (projected.z <= 0 || projected.x < 0 || projected.x > Screen.width || projected.y < 0 || projected.y > Screen.height) continue;
+                float x = projected.x - 48, y = Screen.height - projected.y;
+                GUI.Label(new Rect(x - 20, y - 25, 160, 24), f.Name, text);
+                DrawBar(new Rect(x, y, 96, 7), f.Health / f.MaxHealth, new Color(.25f, .86f, .65f));
+                if (f.Shield > 0) DrawBar(new Rect(x, y + 9, 96, 5), f.Shield / Math.Max(1, teamHeroSettings.tankShield), new Color(.25f, .72f, 1f));
             }
         }
         void ClearTeamBattle()

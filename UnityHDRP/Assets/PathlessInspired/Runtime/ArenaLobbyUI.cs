@@ -64,7 +64,7 @@ namespace Canyon
             else
             {
                 GUI.Label(new Rect(1225, 243, 300, 35), characterNames[selectedCharacter], lobbySmall);
-                GUI.Label(new Rect(1225, 285, 300, 75), TeamHeroRules.RoleName(TeamHeroRules.Role(characterIds[selectedCharacter])) + (characterIds[selectedCharacter] == "mytya" ? "\nE лечит союзников вблизи" : "\nВыбери персонажа"), lobbySmall);
+                GUI.Label(new Rect(1225, 285, 300, 75), TeamHeroRules.RoleName(TeamHeroRules.Role(characterIds[selectedCharacter])) + (characterIds[selectedCharacter] == "mytya" ? "\nE лечит союзников вблизи" : characterIds[selectedCharacter] == "fog" ? "\nE защищает союзников" : "\nВыбери персонажа"), lobbySmall);
                 if (LobbyButton(new Rect(1225, 378, 80, 46), "<", Color.white)) ChangeCharacter((selectedCharacter + characterIds.Length - 1) % characterIds.Length);
                 if (LobbyButton(new Rect(1435, 378, 80, 46), ">", Color.white)) ChangeCharacter((selectedCharacter + 1) % characterIds.Length);
             }
