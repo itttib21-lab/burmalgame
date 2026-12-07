@@ -26,9 +26,19 @@ jobs:
 
       - name: Verify Unity-compatible combat core
         run: |
-          dotnet build tests/Unity.Core.Compile/Unity.Core.Compile.csproj -c Release
-          dotnet run --project tests/Unity.Core.Combat/Unity.Core.Combat.csproj -c Release
-          dotnet run --project tests/Unity.Core.Maps/Unity.Core.Maps.csproj -c Release
+          for project in Unity.Core.Compile Unity.Core.Combat Unity.Core.Maps; do
+            if [ "$project" = Unity.Core.Compile ]; then action=build; else action=run; fi
+            if [ "$action" = build ]; then
+              dotnet build "tests/$project/$project.csproj" -c Release > /tmp/unity-check.log 2>&1 || failed=1
+            else
+              dotnet run --project "tests/$project/$project.csproj" -c Release > /tmp/unity-check.log 2>&1 || failed=1
+            fi
+            if [ "${failed:-0}" = 1 ]; then
+              echo "::error::$(tail -c 7000 /tmp/unity-check.log | tr '\n' ' ')"
+              exit 1
+            fi
+            cat /tmp/unity-check.log
+          done
 
       - name: TCP integration check
         shell: bash
