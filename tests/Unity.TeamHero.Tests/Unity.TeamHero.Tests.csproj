@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../UnityHDRP/Assets/Mellstroynost/Core/**/*.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamHeroRules.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

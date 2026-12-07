@@ -1,0 +1,36 @@
+using System.Reflection;
+using Canyon;
+using UnityEngine;
+
+int failures = 0;
+void Check(string name, bool value) { if (!value) { Console.Error.WriteLine("FAIL: " + name); failures++; } }
+void Invoke(object obj, string method) => obj.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(obj, null);
+void Set(object obj, string name, object value) => obj.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(obj, value);
+var first = new ArenaMatch { enabled = true };
+var duplicate = new ArenaMatch { enabled = true };
+Invoke(first, "Awake"); Invoke(duplicate, "Awake");
+Check("only one active controller", ArenaMatch.Active == first && !duplicate.enabled);
+Invoke(duplicate, "OnGUI");
+Time.timeScale = 1;
+Set(first, "inMatch", true);
+Invoke(first, "PauseMatch");
+Check("controller pauses shared clock", Time.timeScale == 0);
+Invoke(duplicate, "OnDestroy");
+Check("duplicate destruction does not release active pause or ownership", ArenaMatch.Active == first && Time.timeScale == 0);
+Invoke(first, "OnDestroy");
+Check("active controller cleanup restores clock and ownership", ArenaMatch.Active == null && Time.timeScale == 1);
+var newMatch = new ArenaMatch { enabled = true }; Invoke(newMatch, "Awake");
+Check("new controller can start after cleanup", ArenaMatch.Active == newMatch);
+Invoke(newMatch, "OnDestroy");
+var scene1 = new CanyonScene { enabled = true }; var scene2 = new CanyonScene { enabled = true };
+Invoke(scene1, "Awake"); Invoke(scene2, "Awake");
+Check("duplicate scene disabled", scene1.enabled && !scene2.enabled);
+Invoke(scene2, "OnDestroy");
+var scene3 = new CanyonScene { enabled = true }; Invoke(scene3, "Awake");
+Check("duplicate destruction does not release bootstrap", !scene3.enabled);
+Invoke(scene1, "OnDestroy");
+var nextScene = new CanyonScene { enabled = true }; Invoke(nextScene, "Awake");
+Check("new scene can start after cleanup", nextScene.enabled);
+Invoke(nextScene, "OnDestroy");
+if (failures > 0) return 1;
+Console.WriteLine("Controller and bootstrap ownership checks passed with stubs."); return 0;

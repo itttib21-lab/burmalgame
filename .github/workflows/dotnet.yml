@@ -1,0 +1,73 @@
+name: .NET build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build solution with Raylib-cs
+        run: dotnet build MellstroynostGame.sln --configuration Release
+      - name: Run logic checks
+        run: |
+          dotnet run --no-build --configuration Release --project tests/Language.Tests/Language.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/Combat.Tests/Combat.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/Maps.Tests/Maps.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/Network.Pure.Tests/Network.Pure.Tests.csproj
+          dotnet run --no-build --configuration Release --project tests/AssetPackaging.Tests/AssetPackaging.Tests.csproj
+
+      - name: Verify Unity-compatible combat core
+        run: |
+          for project in Unity.Core.Compile Unity.Adapter.Compile Unity.Core.Combat Unity.Core.Maps Unity.Controls.Tests Unity.ControlPoint.Tests Unity.TeamHero.Tests Unity.Payload.Tests Unity.TeamBots.Tests Unity.Lifecycle.Tests; do
+            if [ "$project" = Unity.Core.Compile ] || [ "$project" = Unity.Adapter.Compile ]; then action=build; else action=run; fi
+            if [ "$action" = build ]; then
+              dotnet build "tests/$project/$project.csproj" -c Release > /tmp/unity-check.log 2>&1 || failed=1
+            else
+              dotnet run --project "tests/$project/$project.csproj" -c Release > /tmp/unity-check.log 2>&1 || failed=1
+            fi
+            if [ "${failed:-0}" = 1 ]; then
+              echo "::error::$(tail -c 7000 /tmp/unity-check.log | tr '\n' ' ')"
+              exit 1
+            fi
+            cat /tmp/unity-check.log
+          done
+
+      - name: TCP integration check
+        shell: bash
+        run: |
+          if ! dotnet run --no-build --configuration Release --project tests/Network.Tests/Network.Tests.csproj > network-test.log 2>&1; then
+            message=$(tail -c 6000 network-test.log | tr '\n' ' ')
+            echo "::error::$message"
+            exit 1
+          fi
+          cat network-test.log
+
+  windows-publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish self-contained Windows executable
+        run: dotnet publish MellstroynostGame/MellstroynostGame.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=embedded -p:AssemblyName=Mellstroynost
+      - name: Check executable name
+        shell: pwsh
+        run: |
+          if (!(Test-Path "MellstroynostGame/bin/Release/net8.0/win-x64/publish/Mellstroynost.exe")) { throw "Mellstroynost.exe missing" }
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mellstroynost-win-x64
+          path: MellstroynostGame/bin/Release/net8.0/win-x64/publish/Mellstroynost.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,54 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MellstroynostGame", "MellstroynostGame\MellstroynostGame.csproj", "{5C71DAE0-4E31-5562-AB4B-EDAE284625B0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Language.Tests", "tests\Language.Tests\Language.Tests.csproj", "{82DE1444-BFA3-5099-9B68-1D77D6DCB883}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Combat.Tests", "tests\Combat.Tests\Combat.Tests.csproj", "{DA80EAD4-1871-5515-8C4D-43D932B734EF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Maps.Tests", "tests\Maps.Tests\Maps.Tests.csproj", "{07535537-EFB2-55A7-904D-4DC08864C9B4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Network.Pure.Tests", "tests\Network.Pure.Tests\Network.Pure.Tests.csproj", "{C210AF3C-1DC1-5561-B9E2-10634CEE8DED}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Network.Tests", "tests\Network.Tests\Network.Tests.csproj", "{2AE083F6-1A5D-5D10-86BC-F21341049C0A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AssetPackaging.Tests", "tests\AssetPackaging.Tests\AssetPackaging.Tests.csproj", "{92193D6A-E64D-4EA5-B8A4-92C92135F7AD}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5C71DAE0-4E31-5562-AB4B-EDAE284625B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C71DAE0-4E31-5562-AB4B-EDAE284625B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C71DAE0-4E31-5562-AB4B-EDAE284625B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C71DAE0-4E31-5562-AB4B-EDAE284625B0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{82DE1444-BFA3-5099-9B68-1D77D6DCB883}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{82DE1444-BFA3-5099-9B68-1D77D6DCB883}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{82DE1444-BFA3-5099-9B68-1D77D6DCB883}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{82DE1444-BFA3-5099-9B68-1D77D6DCB883}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DA80EAD4-1871-5515-8C4D-43D932B734EF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA80EAD4-1871-5515-8C4D-43D932B734EF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA80EAD4-1871-5515-8C4D-43D932B734EF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA80EAD4-1871-5515-8C4D-43D932B734EF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{07535537-EFB2-55A7-904D-4DC08864C9B4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{07535537-EFB2-55A7-904D-4DC08864C9B4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{07535537-EFB2-55A7-904D-4DC08864C9B4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{07535537-EFB2-55A7-904D-4DC08864C9B4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C210AF3C-1DC1-5561-B9E2-10634CEE8DED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C210AF3C-1DC1-5561-B9E2-10634CEE8DED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C210AF3C-1DC1-5561-B9E2-10634CEE8DED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C210AF3C-1DC1-5561-B9E2-10634CEE8DED}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2AE083F6-1A5D-5D10-86BC-F21341049C0A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2AE083F6-1A5D-5D10-86BC-F21341049C0A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2AE083F6-1A5D-5D10-86BC-F21341049C0A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2AE083F6-1A5D-5D10-86BC-F21341049C0A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{92193D6A-E64D-4EA5-B8A4-92C92135F7AD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{92193D6A-E64D-4EA5-B8A4-92C92135F7AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{92193D6A-E64D-4EA5-B8A4-92C92135F7AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{92193D6A-E64D-4EA5-B8A4-92C92135F7AD}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

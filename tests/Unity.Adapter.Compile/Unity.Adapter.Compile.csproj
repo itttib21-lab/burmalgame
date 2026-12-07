@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../UnityHDRP/Assets/Mellstroynost/Core/**/*.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaMatch.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ControlPoint.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamBattle.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamHeroRules.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/TeamBotController.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/Payload.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaAudio.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaLobbyUI.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaFighterView.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/CanyonScene.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/UnityThirdPersonInput.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/MatchSettings.cs" />
+    <Compile Include="../../UnityHDRP/Assets/PathlessInspired/Runtime/ArenaPauseUI.cs" />
+    <Compile Include="UnityStubs.cs" />
+  </ItemGroup>
+</Project>
