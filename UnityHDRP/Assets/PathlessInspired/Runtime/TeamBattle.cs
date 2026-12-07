@@ -9,7 +9,7 @@ namespace Canyon
 {
     public sealed partial class ArenaMatch
     {
-        // Editable in the ArenaMatch inspector. Combatant stats still belong to the legacy core.
+        // Copied from the scene bootstrap. Combatant stats still belong to the legacy core.
         public ControlPointConfig controlPointSettings = new ControlPointConfig();
         bool teamMode = true;
         ControlPoint point;

@@ -10,6 +10,7 @@ namespace Canyon
     {
         public Shader paintedShader;
         public Shader emberShader;
+        public ControlPointConfig controlPointSettings = new ControlPointConfig();
         Material rock, earth, darkRock, wood, foliage, autumn, snow, white, black, gold, flame;
         Transform world;
         readonly System.Collections.Generic.List<Material> materials = new System.Collections.Generic.List<Material>();
@@ -36,6 +37,7 @@ namespace Canyon
             Atmosphere();
             var match = gameObject.AddComponent<ArenaMatch>();
             match.scene = this;
+            match.controlPointSettings = controlPointSettings;
         }
         Material Paint(Color color)
         {
