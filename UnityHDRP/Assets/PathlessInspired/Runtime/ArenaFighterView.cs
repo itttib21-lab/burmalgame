@@ -26,7 +26,7 @@ namespace Canyon
             rightLeg = Joint("Right hip", transform, new Vector3(.19f, .66f, 0));
             Part("Left leg", leftLeg, PrimitiveType.Capsule, new Vector3(0, -.33f, 0), new Vector3(.25f, .34f, .25f));
             Part("Right leg", rightLeg, PrimitiveType.Capsule, new Vector3(0, -.33f, 0), new Vector3(.25f, .34f, .25f));
-            if (fighter.CharacterId == "spider")
+            if (fighter.DisplayCharacterId == "spider")
                 for (int i = 0; i < 6; i++)
                 {
                     var limb = Joint("Spider limb", torso, new Vector3(i < 3 ? -.32f : .32f, -.1f, (i % 3 - 1) * .2f));

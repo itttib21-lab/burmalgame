@@ -19,6 +19,7 @@ namespace Canyon
         readonly Dictionary<int, ArenaFighterView> views = new Dictionary<int, ArenaFighterView>();
         readonly Dictionary<int, GameObject> projectiles = new Dictionary<int, GameObject>();
         readonly Dictionary<int, float> lastPrimary = new Dictionary<int, float>();
+        readonly Dictionary<int, string> appearance = new Dictionary<int, string>();
         readonly List<GameObject> pulses = new List<GameObject>();
         World world;
         Fighter player;
@@ -113,20 +114,22 @@ namespace Canyon
             foreach (var fighter in world.Fighters)
             {
                 active.Add(fighter.Id);
+                if (views.TryGetValue(fighter.Id, out var oldView) && appearance[fighter.Id] != fighter.DisplayCharacterId)
+                { Destroy(oldView.gameObject); views.Remove(fighter.Id); }
                 if (!views.TryGetValue(fighter.Id, out var view))
                 {
                     var go = new GameObject("Fighter " + fighter.Name);
                     view = go.AddComponent<ArenaFighterView>();
-                    Color c = fighter.CharacterId == "arthur" ? new Color(.62f, .26f, .18f) : fighter.CharacterId == "herman" ? new Color(.27f, .37f, .57f) :
-                        fighter.CharacterId == "fog" ? new Color(.40f, .46f, .51f) : fighter.CharacterId == "mytya" ? new Color(.31f, .58f, .56f) : new Color(.21f, .22f, .24f);
-                    view.Initialize(fighter, scene.FighterPaint(c)); views.Add(fighter.Id, view);
+                    Color c = fighter.DisplayCharacterId == "arthur" ? new Color(.62f, .26f, .18f) : fighter.DisplayCharacterId == "herman" ? new Color(.27f, .37f, .57f) :
+                        fighter.DisplayCharacterId == "fog" ? new Color(.40f, .46f, .51f) : fighter.DisplayCharacterId == "mytya" ? new Color(.31f, .58f, .56f) : new Color(.21f, .22f, .24f);
+                    view.Initialize(fighter, scene.FighterPaint(c)); views.Add(fighter.Id, view); appearance[fighter.Id] = fighter.DisplayCharacterId;
                 }
                 view.transform.position = new Vector3(fighter.Position.X * Scale, 0, fighter.Position.Y * Scale);
                 var facing = fighter.Facing;
                 if (facing.LengthSquared() > .001f) view.transform.rotation = Quaternion.Slerp(view.transform.rotation, Quaternion.LookRotation(new Vector3(facing.X, 0, facing.Y)), 1 - Mathf.Exp(-15 * Time.deltaTime));
                 view.transform.localScale = Vector3.one * Mathf.Clamp(fighter.DisplayRadius / 20f, .7f, 2.2f);
             }
-            foreach (int id in views.Keys.Where(id => !active.Contains(id)).ToArray()) { Destroy(views[id].gameObject); views.Remove(id); lastPrimary.Remove(id); }
+            foreach (int id in views.Keys.Where(id => !active.Contains(id)).ToArray()) { Destroy(views[id].gameObject); views.Remove(id); lastPrimary.Remove(id); appearance.Remove(id); }
         }
         void SyncEffects()
         {
@@ -159,7 +162,7 @@ namespace Canyon
         void CleanMatch()
         {
             inMatch = false; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
-            foreach (var v in views.Values) if (v) Destroy(v.gameObject); views.Clear(); lastPrimary.Clear();
+            foreach (var v in views.Values) if (v) Destroy(v.gameObject); views.Clear(); lastPrimary.Clear(); appearance.Clear();
             foreach (var p in projectiles.Values) if (p) Destroy(p); projectiles.Clear();
             foreach (var p in pulses) if (p) Destroy(p); pulses.Clear();
             if (battleCamera) Destroy(battleCamera.gameObject); world = null; player = null;
