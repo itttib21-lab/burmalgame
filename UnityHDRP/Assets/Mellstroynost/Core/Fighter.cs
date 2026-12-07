@@ -75,6 +75,7 @@ public abstract class Fighter
         float before = Health;
         Health = Math.Max(0, Health - damage * attacker.DamageMultiplier);
         world.ReportDamage(this, before - Health);
+        world.ReportDamageDealt(attacker, this, before - Health);
         Velocity += knockback;
         if (!IsAlive) world.ReportKill(attacker, this);
     }

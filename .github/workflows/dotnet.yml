@@ -26,7 +26,7 @@ jobs:
 
       - name: Verify Unity-compatible combat core
         run: |
-          for project in Unity.Core.Compile Unity.Adapter.Compile Unity.Core.Combat Unity.Core.Maps Unity.Controls.Tests Unity.ControlPoint.Tests; do
+          for project in Unity.Core.Compile Unity.Adapter.Compile Unity.Core.Combat Unity.Core.Maps Unity.Controls.Tests Unity.ControlPoint.Tests Unity.TeamHero.Tests; do
             if [ "$project" = Unity.Core.Compile ] || [ "$project" = Unity.Adapter.Compile ]; then action=build; else action=run; fi
             if [ "$action" = build ]; then
               dotnet build "tests/$project/$project.csproj" -c Release > /tmp/unity-check.log 2>&1 || failed=1

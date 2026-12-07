@@ -11,6 +11,7 @@ namespace Canyon
     {
         // Copied from the scene bootstrap. Combatant stats still belong to the legacy core.
         public ControlPointConfig controlPointSettings = new ControlPointConfig();
+        public TeamHeroConfig teamHeroSettings = new TeamHeroConfig();
         bool teamMode = true;
         ControlPoint point;
         NVector2 pointPosition;
@@ -25,9 +26,11 @@ namespace Canyon
             public Fighter Fighter;
             public float RespawnAt = -1;
             public bool Human;
+            public readonly UltimateMeter Ultimate = new UltimateMeter();
         }
         void StartTeamBattle(string name)
         {
+            teamHeroSettings.Validate();
             point = new ControlPoint(controlPointSettings);
             // Find a navigable point even on arenas with central walls.
             pointPosition = world.FindFreePosition(new NVector2(arena.Width / 2, arena.Height / 2), 35);
@@ -51,6 +54,8 @@ namespace Canyon
             pointMarker.GetComponent<Renderer>().sharedMaterial = scene.FighterPaint(new Color(.24f, .72f, .82f));
             var collider = pointMarker.GetComponent<Collider>(); if (collider) Destroy(collider);
             world.Killed += OnTeamKill;
+            world.DamageDealt += OnTeamDamage;
+            world.AbilityUsed += OnTeamAbility;
         }
         void SpawnSlot(TeamSlot slot)
         {
@@ -62,17 +67,40 @@ namespace Canyon
         {
             var action = world.BotInput(bot);
             var closest = world.EnemiesOf(bot).OrderBy(e => NVector2.DistanceSquared(e.Position, bot.Position)).FirstOrDefault();
+            // Support bots use E when an injured ally is in reach, even outside combat.
+            bool needsHealing = bot.CharacterId == "mytya" && roster.Any(s => s.Fighter != bot && s.Team == bot.Team && s.Fighter.IsAlive &&
+                s.Fighter.Health < s.Fighter.MaxHealth && NVector2.DistanceSquared(s.Fighter.Position, bot.Position) <= teamHeroSettings.supportRange * teamHeroSettings.supportRange && world.HasLineOfSight(bot.Position, s.Fighter.Position));
             // Fight nearby opponents, otherwise travel toward the objective using the wall-aware navigator.
-            if (closest != null && NVector2.DistanceSquared(closest.Position, bot.Position) < 300 * 300 && world.HasLineOfSight(bot.Position, closest.Position)) return action;
+            if (closest != null && NVector2.DistanceSquared(closest.Position, bot.Position) < 300 * 300 && world.HasLineOfSight(bot.Position, closest.Position))
+                return new FighterInput(action.Move, action.Aim, action.Primary, action.Secondary, action.Ability || needsHealing, action.Ultimate);
             var move = NVector2.DistanceSquared(bot.Position, pointPosition) > controlPointSettings.radius * controlPointSettings.radius * .36f
                 ? world.Navigate(bot, pointPosition) : NVector2.Zero;
-            return new FighterInput(move, action.Aim, action.Primary, action.Secondary, action.Ability, action.Ultimate);
+            return new FighterInput(move, action.Aim, action.Primary, action.Secondary, action.Ability || needsHealing, action.Ultimate);
+        }
+        TeamSlot SlotFor(Fighter f) => roster.FirstOrDefault(s => s.Fighter == f);
+        FighterInput GateUltimate(Fighter fighter, FighterInput input)
+        {
+            var slot = SlotFor(fighter);
+            return TeamHeroRules.GateUltimate(input, slot != null ? slot.Ultimate : null);
+        }
+        void OnTeamDamage(Fighter attacker, Fighter victim, float amount)
+        {
+            var slot = roster.FirstOrDefault(s => s.Fighter.Id == (attacker.OwnerId != 0 ? attacker.OwnerId : attacker.Id));
+            if (slot != null && victim.Team != slot.Team) slot.Ultimate.Add(amount * teamHeroSettings.ultimatePerDamage);
+        }
+        void OnTeamAbility(AbilityEvent e)
+        {
+            var slot = roster.FirstOrDefault(s => s.Fighter.Id == e.FighterId);
+            if (slot == null) return;
+            if (e.Slot == AbilitySlot.Ultimate) slot.Ultimate.Spend();
+            if (slot.Character == "mytya" && e.Slot == AbilitySlot.Ability)
+                slot.Ultimate.Add(TeamHeroRules.HealAllies(world, slot.Fighter, teamHeroSettings) * teamHeroSettings.ultimatePerHealing);
         }
         void StepTeamBattle(float dt)
         {
             foreach (var slot in roster)
             {
-                if (slot.Fighter.IsAlive) continue;
+                if (slot.Fighter.IsAlive) { slot.Ultimate.Add(teamHeroSettings.ultimatePassivePerSecond * dt); continue; }
                 if (slot.RespawnAt < 0) slot.RespawnAt = world.Time + controlPointSettings.respawnSeconds;
                 if (world.Time >= slot.RespawnAt)
                 {
@@ -105,6 +133,8 @@ namespace Canyon
             GUI.Label(new Rect(Screen.width / 2f - 172, 18, 350, 28), "СИНИЕ " + point.Score(0).ToString("0") + "  :  " + point.Score(1).ToString("0") + " КРАСНЫЕ", text);
             string state = point.Contested ? "ТОЧКА ОСПАРИВАЕТСЯ" : point.CapturingTeam >= 0 ? "ЗАХВАТ " + (point.Progress * 100).ToString("0") + "%" : point.Owner < 0 ? "ТОЧКА НЕЙТРАЛЬНА" : point.Owner == 0 ? "ТОЧКА: СИНИЕ" : "ТОЧКА: КРАСНЫЕ";
             GUI.Label(new Rect(Screen.width / 2f - 170, 49, 340, 30), state, text);
+            var human = roster.First(s => s.Human);
+            GUI.Label(new Rect(25, 110, 380, 28), "Q: " + human.Ultimate.Charge.ToString("0") + "%" + (human.Ultimate.Ready ? " ГОТОВО" : " ЗАРЯД"), text);
             for (int i = 0; i < killFeed.Count; i++) GUI.Label(new Rect(Screen.width - 300, 152 + i * 24, 280, 25), killFeed[i], text);
             if (!player.IsAlive)
             {
@@ -118,8 +148,8 @@ namespace Canyon
                 for (int i = 0; i < 6; i++)
                 {
                     var a = roster[i]; var b = roster[i + 6];
-                    GUI.Label(new Rect(Screen.width / 2f - 250, 170 + i * 42, 240, 30), a.Name + "  " + a.Kills + "/" + a.Deaths, text);
-                    GUI.Label(new Rect(Screen.width / 2f + 20, 170 + i * 42, 240, 30), b.Name + "  " + b.Kills + "/" + b.Deaths, text);
+                    GUI.Label(new Rect(Screen.width / 2f - 250, 170 + i * 42, 240, 30), a.Name + " [" + TeamHeroRules.RoleName(TeamHeroRules.Role(a.Character)) + "]  " + a.Kills + "/" + a.Deaths, text);
+                    GUI.Label(new Rect(Screen.width / 2f + 20, 170 + i * 42, 240, 30), b.Name + " [" + TeamHeroRules.RoleName(TeamHeroRules.Role(b.Character)) + "]  " + b.Kills + "/" + b.Deaths, text);
                 }
             }
         }

@@ -65,6 +65,8 @@ public sealed class World
     public IReadOnlyList<CombatPulse> Pulses => _pulses.AsReadOnly();
     public event Action<KillEvent>? Killed;
     public event Action<DamageEvent>? Damaged;
+    /// <summary>Immediate actual damage, distinct from the aggregated display event.</summary>
+    public event Action<Fighter, Fighter, float>? DamageDealt;
     public event Action<AbilityEvent>? AbilityUsed;
     public event Action<TauntEvent>? Taunted;
 
@@ -158,6 +160,10 @@ public sealed class World
             Damaged?.Invoke(new(fighter.Id, total.Position, total.Amount, Time));
             _damage.Remove(fighter.Id);
         }
+    }
+    internal void ReportDamageDealt(Fighter attacker, Fighter victim, float amount)
+    {
+        if (amount > 0) DamageDealt?.Invoke(attacker, victim, amount);
     }
     public void Melee(Fighter attacker, float range, float hitRadius, float damage, float knockback = 0)
     {

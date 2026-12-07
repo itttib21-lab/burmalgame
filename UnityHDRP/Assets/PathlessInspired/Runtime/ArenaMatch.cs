@@ -110,6 +110,7 @@ namespace Canyon
                 var move = UnityThirdPersonInput.Movement(rig, Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
                 commands[player.Id] = new FighterInput(move, rig.Aim(arena), Input.GetMouseButton(0), secondary, ability, ultimate, taunt);
                 foreach (var f in world.Fighters) if (f != player && f.OwnerId == 0 && f.IsAlive) commands[f.Id] = teamMode ? TeamBotInput(f) : world.BotInput(f);
+                if (teamMode) foreach (var f in world.Fighters) if (commands.TryGetValue(f.Id, out var command)) commands[f.Id] = GateUltimate(f, command);
                 secondary = ability = ultimate = taunt = false;
                 world.Update(Tick, commands); accumulator -= Tick;
                 foreach (var f in world.Fighters)
@@ -202,6 +203,15 @@ namespace Canyon
             var go = new GameObject("Fighter " + fighter.Name); var view = go.AddComponent<ArenaFighterView>();
             int index = System.Array.IndexOf(characterIds, fighter.DisplayCharacterId);
             view.Initialize(fighter, bodyMaterials[index < 0 ? 0 : index], skinMaterial, darkMaterial, lightMaterial, accentMaterial);
+            if (teamMode && point != null)
+            {
+                var marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                marker.name = "Team marker"; marker.transform.SetParent(go.transform, false);
+                marker.transform.localPosition = new Vector3(0, .03f, 0);
+                marker.transform.localScale = new Vector3(1.4f, .02f, 1.4f);
+                marker.GetComponent<Renderer>().sharedMaterial = scene.FighterPaint(fighter.Team == 0 ? new Color(.12f, .72f, 1f) : new Color(1f, .22f, .12f));
+                var collider = marker.GetComponent<Collider>(); if (collider) Destroy(collider);
+            }
             return view;
         }
         void RefreshPreview()
@@ -221,9 +231,9 @@ namespace Canyon
                 button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 17 };
             }
             if (!inMatch) { DrawLobby(); return; }
-            GUI.Box(new Rect(12, 12, 380, 110), "");
+            GUI.Box(new Rect(12, 12, 380, teamMode ? 130 : 110), "");
             GUI.Label(new Rect(25, 22, 355, 25), player.Name + "  HP: " + Mathf.CeilToInt(player.Health) + "/" + Mathf.CeilToInt(player.MaxHealth), text);
-            GUI.Label(new Rect(25, 51, 355, 24), "ПКМ: " + player.Cooldown(AbilitySlot.Secondary).ToString("0.0") + "   E: " + player.Cooldown(AbilitySlot.Ability).ToString("0.0") + "   Q: " + player.Cooldown(AbilitySlot.Ultimate).ToString("0.0"), text);
+            GUI.Label(new Rect(25, 51, 355, 24), "ПКМ: " + player.Cooldown(AbilitySlot.Secondary).ToString("0.0") + "   E: " + player.Cooldown(AbilitySlot.Ability).ToString("0.0") + (teamMode ? "   Q откат: " : "   Q: ") + player.Cooldown(AbilitySlot.Ultimate).ToString("0.0"), text);
             GUI.Label(new Rect(25, 80, 355, 24), "WASD · мышь · ЛКМ · ПКМ · E · Q · T", text);
             DrawMinimap();
             if (teamMode) DrawTeamHud();
