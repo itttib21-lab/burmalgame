@@ -12,22 +12,39 @@ namespace Canyon
         readonly Transform[] spiderLegs = new Transform[6];
         bool wasAlive = true;
         public Fighter Fighter { get; private set; }
-        Material material;
-        public void Initialize(Fighter fighter, Material body)
+        Material material, skin, dark, light, accent;
+        public void Initialize(Fighter fighter, Material body, Material skin, Material dark, Material light, Material accent)
         {
-            Fighter = fighter; material = body;
+            Fighter = fighter; material = body; this.skin = skin; this.dark = dark; this.light = light; this.accent = accent;
             torso = Joint("Torso", transform, new Vector3(0, .95f, 0));
-            Part("Jacket", torso, PrimitiveType.Capsule, Vector3.zero, new Vector3(.7f, .52f, .43f));
-            head = Joint("Head", torso, new Vector3(0, .65f, 0));
-            Part("Head", head, PrimitiveType.Sphere, Vector3.zero, Vector3.one * .38f);
-            leftArm = Joint("Left shoulder", torso, new Vector3(-.42f, .32f, 0));
-            rightArm = Joint("Right shoulder", torso, new Vector3(.42f, .32f, 0));
-            Part("Left arm", leftArm, PrimitiveType.Capsule, new Vector3(0, -.3f, 0), new Vector3(.21f, .31f, .21f));
-            Part("Right arm", rightArm, PrimitiveType.Capsule, new Vector3(0, -.3f, 0), new Vector3(.21f, .31f, .21f));
-            leftLeg = Joint("Left hip", transform, new Vector3(-.19f, .66f, 0));
-            rightLeg = Joint("Right hip", transform, new Vector3(.19f, .66f, 0));
-            Part("Left leg", leftLeg, PrimitiveType.Capsule, new Vector3(0, -.33f, 0), new Vector3(.25f, .34f, .25f));
-            Part("Right leg", rightLeg, PrimitiveType.Capsule, new Vector3(0, -.33f, 0), new Vector3(.25f, .34f, .25f));
+            Part("Jacket", torso, PrimitiveType.Capsule, Vector3.zero, new Vector3(.68f, .46f, .39f));
+            Part("Chest panel", torso, PrimitiveType.Cube, new Vector3(0, .03f, .205f), new Vector3(.46f, .55f, .025f), accent);
+            Part("Belt", torso, PrimitiveType.Cube, new Vector3(0, -.35f, 0), new Vector3(.59f, .10f, .39f), dark);
+            Part("Buckle", torso, PrimitiveType.Cube, new Vector3(0, -.35f, .208f), new Vector3(.13f, .08f, .025f), light);
+            head = Joint("Head", torso, new Vector3(0, .64f, 0));
+            Part("Neck", head, PrimitiveType.Cylinder, new Vector3(0, -.2f, 0), new Vector3(.16f, .09f, .16f), skin);
+            Part("Face", head, PrimitiveType.Sphere, Vector3.zero, new Vector3(.34f, .42f, .34f), skin);
+            Part("Hair", head, PrimitiveType.Sphere, new Vector3(0, .13f, -.025f), new Vector3(.35f, .20f, .34f), dark);
+            Part("Left eye", head, PrimitiveType.Sphere, new Vector3(-.07f, .01f, .16f), new Vector3(.035f, .035f, .024f), dark);
+            Part("Right eye", head, PrimitiveType.Sphere, new Vector3(.07f, .01f, .16f), new Vector3(.035f, .035f, .024f), dark);
+            leftArm = Joint("Left shoulder", torso, new Vector3(-.40f, .27f, 0));
+            rightArm = Joint("Right shoulder", torso, new Vector3(.40f, .27f, 0));
+            Part("Left sleeve", leftArm, PrimitiveType.Capsule, new Vector3(0, -.25f, 0), new Vector3(.19f, .27f, .19f));
+            Part("Right sleeve", rightArm, PrimitiveType.Capsule, new Vector3(0, -.25f, 0), new Vector3(.19f, .27f, .19f));
+            Part("Left glove", leftArm, PrimitiveType.Sphere, new Vector3(0, -.52f, 0), new Vector3(.19f, .20f, .19f), dark);
+            Part("Right glove", rightArm, PrimitiveType.Sphere, new Vector3(0, -.52f, 0), new Vector3(.19f, .20f, .19f), dark);
+            leftLeg = Joint("Left hip", transform, new Vector3(-.17f, .66f, 0));
+            rightLeg = Joint("Right hip", transform, new Vector3(.17f, .66f, 0));
+            Part("Left trousers", leftLeg, PrimitiveType.Capsule, new Vector3(0, -.27f, 0), new Vector3(.23f, .28f, .23f), dark);
+            Part("Right trousers", rightLeg, PrimitiveType.Capsule, new Vector3(0, -.27f, 0), new Vector3(.23f, .28f, .23f), dark);
+            Part("Left boot", leftLeg, PrimitiveType.Cube, new Vector3(0, -.57f, .05f), new Vector3(.24f, .17f, .36f), dark);
+            Part("Right boot", rightLeg, PrimitiveType.Cube, new Vector3(0, -.57f, .05f), new Vector3(.24f, .17f, .36f), dark);
+            if (fighter.DisplayCharacterId == "fog")
+                Part("Fog hood", head, PrimitiveType.Sphere, new Vector3(0, .03f, -.10f), new Vector3(.46f, .48f, .30f), material);
+            if (fighter.DisplayCharacterId == "mytya")
+                Part("Mytishchi badge", torso, PrimitiveType.Sphere, new Vector3(0, .12f, .24f), new Vector3(.18f, .18f, .05f), light);
+            if (fighter.DisplayCharacterId == "herman")
+                Part("Hero shoulder", torso, PrimitiveType.Sphere, new Vector3(.38f, .32f, 0), new Vector3(.27f, .16f, .3f), light);
             if (fighter.DisplayCharacterId == "spider")
                 for (int i = 0; i < 6; i++)
                 {
@@ -41,10 +58,10 @@ namespace Canyon
         {
             var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.localPosition = position; return go.transform;
         }
-        void Part(string name, Transform parent, PrimitiveType type, Vector3 position, Vector3 scale)
+        void Part(string name, Transform parent, PrimitiveType type, Vector3 position, Vector3 scale, Material overrideMaterial = null)
         {
             var p = GameObject.CreatePrimitive(type); p.name = name; p.transform.SetParent(parent, false); p.transform.localPosition = position; p.transform.localScale = scale;
-            p.GetComponent<Renderer>().sharedMaterial = material;
+            p.GetComponent<Renderer>().sharedMaterial = overrideMaterial ? overrideMaterial : material;
             var col = p.GetComponent<Collider>(); if (col) Destroy(col);
         }
         public void Attack(AbilitySlot slot = AbilitySlot.Primary) { actionSlot = slot; action = 1; }
